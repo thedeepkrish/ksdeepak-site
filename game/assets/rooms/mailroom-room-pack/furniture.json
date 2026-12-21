@@ -1,0 +1,56 @@
+{
+  "room": "Mailroom",
+  "picture": "mailroom.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "shelving rack with cardboard boxes",
+      "file": "furniture/01-shelving-rack-with-cardboard-boxes.png",
+      "x": 216,
+      "y": 40,
+      "foot": 178
+    },
+    {
+      "name": "potted plant",
+      "file": "furniture/02-potted-plant.png",
+      "x": 39,
+      "y": 133,
+      "foot": 224
+    },
+    {
+      "name": "shredded paper pile",
+      "file": "furniture/03-shredded-paper-pile.png",
+      "x": 368,
+      "y": 212,
+      "foot": 235
+    },
+    {
+      "name": "wooden counter with scale, mugs and calculator",
+      "file": "furniture/04-wooden-counter-with-scale-mugs-and-calculator.png",
+      "x": 136,
+      "y": 132,
+      "foot": 236
+    },
+    {
+      "name": "paper shredder",
+      "file": "furniture/05-paper-shredder.png",
+      "x": 281,
+      "y": 173,
+      "foot": 268
+    },
+    {
+      "name": "loose papers by printer",
+      "file": "furniture/06-loose-papers-by-printer.png",
+      "x": 182,
+      "y": 257,
+      "foot": 294
+    },
+    {
+      "name": "office printer",
+      "file": "furniture/07-office-printer.png",
+      "x": 237,
+      "y": 235,
+      "foot": 311
+    }
+  ]
+}

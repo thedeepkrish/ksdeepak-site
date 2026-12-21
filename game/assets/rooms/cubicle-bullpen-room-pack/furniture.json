@@ -1,0 +1,147 @@
+{
+  "room": "Cubicle Bullpen",
+  "picture": "cubicle-bullpen.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "server rack tall",
+      "file": "furniture/01-server-rack-tall.png",
+      "x": 218,
+      "y": 46,
+      "foot": 130
+    },
+    {
+      "name": "brown chair back left",
+      "file": "furniture/02-brown-chair-back-left.png",
+      "x": 186,
+      "y": 124,
+      "foot": 147
+    },
+    {
+      "name": "server rack wide",
+      "file": "furniture/03-server-rack-wide.png",
+      "x": 256,
+      "y": 63,
+      "foot": 165
+    },
+    {
+      "name": "back desk left",
+      "file": "furniture/04-back-desk-left.png",
+      "x": 154,
+      "y": 134,
+      "foot": 193
+    },
+    {
+      "name": "cubicle partition middle",
+      "file": "furniture/05-cubicle-partition-middle.png",
+      "x": 208,
+      "y": 122,
+      "foot": 193
+    },
+    {
+      "name": "paper stack",
+      "file": "furniture/06-paper-stack.png",
+      "x": 93,
+      "y": 166,
+      "foot": 200
+    },
+    {
+      "name": "back desk right",
+      "file": "furniture/07-back-desk-right.png",
+      "x": 214,
+      "y": 145,
+      "foot": 208
+    },
+    {
+      "name": "black office chair back",
+      "file": "furniture/08-black-office-chair-back.png",
+      "x": 251,
+      "y": 165,
+      "foot": 208
+    },
+    {
+      "name": "wall-side desk",
+      "file": "furniture/09-wall-side-desk.png",
+      "x": 329,
+      "y": 136,
+      "foot": 215
+    },
+    {
+      "name": "copier machine",
+      "file": "furniture/10-copier-machine.png",
+      "x": 44,
+      "y": 153,
+      "foot": 217
+    },
+    {
+      "name": "brown chair front-left",
+      "file": "furniture/11-brown-chair-front-left.png",
+      "x": 136,
+      "y": 197,
+      "foot": 228
+    },
+    {
+      "name": "right desk chair",
+      "file": "furniture/12-right-desk-chair.png",
+      "x": 293,
+      "y": 230,
+      "foot": 263
+    },
+    {
+      "name": "right desk",
+      "file": "furniture/13-right-desk.png",
+      "x": 287,
+      "y": 197,
+      "foot": 266
+    },
+    {
+      "name": "cubicle partition right",
+      "file": "furniture/14-cubicle-partition-right.png",
+      "x": 307,
+      "y": 178,
+      "foot": 266
+    },
+    {
+      "name": "cubicle partition front-left",
+      "file": "furniture/15-cubicle-partition-front-left.png",
+      "x": 164,
+      "y": 192,
+      "foot": 267
+    },
+    {
+      "name": "front-left desk",
+      "file": "furniture/16-front-left-desk.png",
+      "x": 129,
+      "y": 216,
+      "foot": 268
+    },
+    {
+      "name": "metal tray",
+      "file": "furniture/17-metal-tray.png",
+      "x": 354,
+      "y": 248,
+      "foot": 283
+    },
+    {
+      "name": "front desk with books",
+      "file": "furniture/18-front-desk-with-books.png",
+      "x": 174,
+      "y": 221,
+      "foot": 286
+    },
+    {
+      "name": "front-left black chair",
+      "file": "furniture/19-front-left-black-chair.png",
+      "x": 207,
+      "y": 244,
+      "foot": 290
+    },
+    {
+      "name": "recycling trash can",
+      "file": "furniture/20-recycling-trash-can.png",
+      "x": 244,
+      "y": 269,
+      "foot": 312
+    }
+  ]
+}

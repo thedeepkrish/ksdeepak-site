@@ -1,0 +1,77 @@
+{
+  "room": "War Room",
+  "picture": "war-room.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "sideboard with binders and desk lamp",
+      "file": "furniture/01-sideboard-with-binders-and-desk-lamp.png",
+      "x": 215,
+      "y": 81,
+      "foot": 157
+    },
+    {
+      "name": "chair behind table near sideboard",
+      "file": "furniture/02-chair-behind-table-near-sideboard.png",
+      "x": 236,
+      "y": 136,
+      "foot": 179
+    },
+    {
+      "name": "chair at back right of table",
+      "file": "furniture/03-chair-at-back-right-of-table.png",
+      "x": 272,
+      "y": 151,
+      "foot": 196
+    },
+    {
+      "name": "potted palm plant (left)",
+      "file": "furniture/04-potted-palm-plant-left.png",
+      "x": 33,
+      "y": 132,
+      "foot": 213
+    },
+    {
+      "name": "potted fiddle-leaf plant (right)",
+      "file": "furniture/05-potted-fiddle-leaf-plant-right.png",
+      "x": 376,
+      "y": 125,
+      "foot": 217
+    },
+    {
+      "name": "chair at right end of table",
+      "file": "furniture/06-chair-at-right-end-of-table.png",
+      "x": 312,
+      "y": 171,
+      "foot": 238
+    },
+    {
+      "name": "chair at front left of table",
+      "file": "furniture/07-chair-at-front-left-of-table.png",
+      "x": 150,
+      "y": 189,
+      "foot": 247
+    },
+    {
+      "name": "chair at front middle of table",
+      "file": "furniture/08-chair-at-front-middle-of-table.png",
+      "x": 187,
+      "y": 212,
+      "foot": 265
+    },
+    {
+      "name": "conference table with books, vase, and cups",
+      "file": "furniture/09-conference-table-with-books-vase-and-cups.png",
+      "x": 168,
+      "y": 154,
+      "foot": 278
+    },
+    {
+      "name": "chair at front right of table",
+      "file": "furniture/10-chair-at-front-right-of-table.png",
+      "x": 224,
+      "y": 221,
+      "foot": 283
+    }
+  ]
+}

@@ -1,0 +1,408 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Corporate Climb — Isometric Map Editor</title>
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b1018;
+      color: #e2e8f0;
+      font-family: "SF Mono", Menlo, Consolas, monospace;
+      font-size: 12px;
+      height: 100vh;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+    header {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+      padding: 8px 14px;
+      background: #111827;
+      border-bottom: 1px solid #263143;
+      flex-wrap: wrap;
+    }
+    header h1 { font-size: 13px; color: #f59e0b; margin-right: 8px; }
+    select, button, input {
+      background: #1e293b;
+      color: #f1f5f9;
+      border: 1px solid #334155;
+      border-radius: 5px;
+      padding: 4px 8px;
+      font-family: inherit;
+      font-size: 11px;
+    }
+    button { cursor: pointer; }
+    button:hover { background: #293548; border-color: #475569; }
+    button.primary { background: #0f766e; border-color: #14b8a6; color: #fff; }
+    button.danger { background: #7f1d1d; border-color: #ef4444; color: #fff; }
+    button.active { background: #d97706; border-color: #fbbf24; color: #0f172a; font-weight: bold; }
+    .main {
+      flex: 1;
+      display: flex;
+      min-height: 0;
+    }
+    .canvas-wrap {
+      flex: 1;
+      position: relative;
+      overflow: auto;
+      background: #0d131d;
+      display: flex;
+    }
+    canvas {
+      margin: auto;
+      flex: none;
+      image-rendering: pixelated;
+      cursor: crosshair;
+      box-shadow: 0 0 0 1px #1e293b;
+    }
+    .sidebar {
+      width: 340px;
+      background: #111827;
+      border-left: 1px solid #263143;
+      display: flex;
+      flex-direction: column;
+      overflow-y: auto;
+      padding: 10px;
+      gap: 10px;
+    }
+    .panel {
+      background: #161f2e;
+      border: 1px solid #263143;
+      border-radius: 6px;
+      padding: 8px;
+    }
+    .panel h2 {
+      font-size: 11px;
+      color: #94a3b8;
+      text-transform: uppercase;
+      margin-bottom: 6px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+    }
+    .list {
+      max-height: 165px;
+      overflow-y: auto;
+      display: flex;
+      flex-direction: column;
+      gap: 3px;
+    }
+    .list-item {
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      padding: 4px 6px;
+      border-radius: 4px;
+      background: #1e293b;
+      cursor: pointer;
+      border: 1px solid transparent;
+    }
+    .list-item:hover { border-color: #475569; }
+    .list-item.selected { border-color: #fbbf24; background: #292518; }
+    .tag {
+      font-size: 10px;
+      padding: 1px 5px;
+      border-radius: 3px;
+      font-weight: bold;
+    }
+    .tag.collider { background: rgba(239,68,68,0.22); color: #fca5a5; }
+    .tag.interactable { background: rgba(45,212,191,0.22); color: #5eead4; }
+    .tag.door { background: rgba(245,158,11,0.22); color: #fcd34d; }
+    .tag.npc { background: rgba(168,85,247,0.22); color: #d8b4fe; }
+    .tag.zbox { background: rgba(59,130,246,0.22); color: #93c5fd; }
+    .form-grid {
+      display: grid;
+      grid-template-columns: 1fr 1fr;
+      gap: 6px;
+    }
+    .field { display: flex; flex-direction: column; gap: 2px; }
+    .field label { font-size: 10px; color: #94a3b8; }
+    .field input { width: 100%; }
+    textarea {
+      width: 100%;
+      height: 120px;
+      background: #0b1018;
+      color: #cbd5e1;
+      border: 1px solid #334155;
+      border-radius: 4px;
+      padding: 6px;
+      font-family: inherit;
+      font-size: 10px;
+      resize: vertical;
+    }
+    .status {
+      margin-left: auto;
+      color: #94a3b8;
+      font-size: 11px;
+    }
+  </style>
+</head>
+<body>
+  <header>
+    <h1>MAP EDITOR</h1>
+    <select id="roomSelect">
+      <option value="LOBBY">LOBBY</option>
+      <option value="ORIENTATION">ORIENTATION</option>
+      <option value="F3_BREAKROOM">F3_BREAKROOM</option>
+      <option value="F3_BULLPEN" selected>F3_BULLPEN</option>
+      <option value="F3_MAILROOM">F3_MAILROOM</option>
+      <option value="F3_WARROOM">F3_WARROOM</option>
+    </select>
+    <select id="kitSelect" title="Tile Kit">
+      <option value="lobby">Kit: Lobby</option>
+      <option value="orientation">Kit: Orientation</option>
+      <option value="breakroom">Kit: Breakroom</option>
+      <option value="bullpen" selected>Kit: Bullpen</option>
+      <option value="mailroom">Kit: Mailroom</option>
+      <option value="warroom">Kit: War Room</option>
+    </select>
+    <button id="newMapBtn">+ New Map</button>
+    <span id="newMapBar" style="display:none;align-items:center;gap:4px;font-size:11px;background:#0f172a;padding:2px 6px;border-radius:4px;border:1px solid #334155;">
+      ID:<input id="newMapId" type="text" placeholder="F3_LOUNGE" style="width:76px;" />
+      C:<input id="newMapCols" type="number" value="7" min="3" max="16" style="width:38px;" />
+      R:<input id="newMapRows" type="number" value="6" min="3" max="16" style="width:38px;" />
+      <button id="createShellMap" class="primary">Create Shell</button>
+      <button id="createBlankMap">Create Blank</button>
+      <button id="cancelNewMap">✕</button>
+    </span>
+    <button id="clearBlankBtn" title="Clear current map to blank canvas to build from scratch">Blank</button>
+    <button id="rebuildKitBtn" title="Rebuild current map from scratch using selected Kit & Bounds">Kit Shell</button>
+    <button id="decomposeBtn" title="Work backwards: convert current room into individual editable tile components">To Tile Grid</button>
+    <button id="deleteMapBtn" class="danger" style="display:none;" title="Delete custom map">Del Map</button>
+    <button id="toggleGrid" class="active">Grid: ON</button>
+    <button id="layerColliders" class="active">Colliders</button>
+    <button id="layerInteractables" class="active">Interactables</button>
+    <button id="layerDoors" class="active">Doors</button>
+    <button id="layerNpcs" class="active">NPCs</button>
+    <button id="layerFurniture">Furniture</button>
+    <button id="layerZboxes">Z-Boxes</button>
+    <button id="toggleMoveTile">Move Wall/Tile</button>
+    <span id="moveSizeControls" style="display:none;align-items:center;gap:4px;">
+      <span id="moveSizeLabel" style="font-size:11px;color:#fbbf24;font-weight:bold;padding:0 2px;">0.5×0.5</span>
+      <button id="moveWMinus" title="Shrink Width (-0.5)">W-</button>
+      <button id="moveWPlus" title="Expand Width (+0.5)">W+</button>
+      <button id="moveDMinus" title="Shrink Depth (-0.5)">D-</button>
+      <button id="moveDPlus" title="Expand Depth (+0.5)">D+</button>
+      <button id="moveSizeReset" title="Smallest tile (0.5×0.5)">Min</button>
+    </span>
+    <button id="toggleTileBrush">Wall/Floor Brush</button>
+    <button id="openPixelEditorBtn" title="Open Pixel Editor to draw/edit 64x128 wall, door, curb, or floor tiles">Pixel Edit</button>
+    <button id="toggleEraser">Eraser</button>
+    <button id="toggleBounds">Edit Bounds</button>
+    <span id="boundsControls" style="display:none;align-items:center;gap:4px;font-size:11px;color:#4ade80;">
+      X0:<input id="boundMinX" type="number" step="0.5" style="width:46px;" />
+      Y0:<input id="boundMinY" type="number" step="0.5" style="width:46px;" />
+      Cols:<input id="boundCols" type="number" step="0.5" style="width:46px;" />
+      Rows:<input id="boundRows" type="number" step="0.5" style="width:46px;" />
+    </span>
+    <button id="undoTile">Undo</button>
+    <button id="addCollider">+ Collider</button>
+    <button id="addInteractable">+ Inspect</button>
+    <button id="addDoor">+ Door</button>
+    <button id="addNpc">+ NPC</button>
+    <button id="toggleFurniturePalette">+ Furniture</button>
+    <button id="autoFixBtn" class="primary" title="Auto-fit Bounds, Z-Boxes, Colliders, and Interactables to current layout">Auto-Fix Boxes</button>
+    <button id="reloadAssetsBtn" title="Reload all PNG assets from disk">Reload Assets</button>
+    <span id="zoomControls" style="display:inline-flex;align-items:center;gap:4px;">
+      <button id="zoomOut" title="Zoom out (Ctrl/Cmd + wheel, or -)">−</button>
+      <span id="zoomLabel" style="font-size:11px;min-width:38px;text-align:center;color:#fbbf24;font-weight:bold;">100%</span>
+      <button id="zoomIn" title="Zoom in (Ctrl/Cmd + wheel, or +)">+</button>
+      <button id="zoomFit" title="Fit map to window (0)">Fit</button>
+      <button id="zoomReset" title="Reset to 100% (1)">100%</button>
+    </span>
+    <button id="applyToGame" class="primary">Apply to Game</button>
+    <button id="overrideGameFiles" class="primary" style="background:#059669;">Override Game Files</button>
+    <button id="loadSavedMapBtn" title="Reload the last map saved to game files (discards unsaved editor changes for this room)">Load Saved Map</button>
+    <button id="resetEdits" class="danger">Reset</button>
+    <button id="downloadPng">Save PNG</button>
+    <button id="copyExport">Copy JSON</button>
+    <a href="./index.html?v=248" style="color:#38bdf8;text-decoration:none;margin-left:6px;">← Back to Game</a>
+    <span class="status" id="coordStatus">gx: -, gy: -</span>
+  </header>
+  <div class="main">
+    <div class="canvas-wrap">
+      <canvas id="editorCanvas" width="1040" height="620"></canvas>
+    </div>
+    <div class="sidebar">
+      <div class="panel" id="furniturePalettePanel" style="display:none;">
+        <h2>
+          <span>Add Furniture</span>
+          <select id="furnitureGroupFilter" style="font-size:10px;padding:1px 4px;">
+            <option value="all" selected>All Groups</option>
+            <option value="lobby">Lobby</option>
+            <option value="orientation">Orientation</option>
+            <option value="breakroom">Breakroom</option>
+            <option value="bullpen">Bullpen</option>
+            <option value="mailroom">Mailroom</option>
+            <option value="warroom">War Room</option>
+            <option value="props">Standalone / Props</option>
+            <option value="posters">Wall Props</option>
+          </select>
+        </h2>
+        <div class="list" id="furnitureCatalogList" style="max-height:170px;"></div>
+      </div>
+      <div class="panel" id="tilePalettePanel" style="display:none;">
+        <h2>
+          <span>Terrains / Tiles</span>
+          <span style="display:flex;gap:4px;">
+            <button id="tilePixelEditBtn" title="Edit selected tile pixels" style="padding:1px 6px;">Edit Pixels</button>
+            <button id="deletePaletteTileBtn" class="danger" title="Delete selected custom tile/terrain from the kit" style="padding:1px 6px;display:none;">Del Tile</button>
+            <button id="toggleEyedropper" title="Pick tile from map" style="padding:1px 6px;">Pick</button>
+            <button id="toggleStep" style="padding:1px 6px;">Step: 0.5</button>
+          </span>
+        </h2>
+        <div id="tilePalette" style="display:grid;grid-template-columns:repeat(5,1fr);gap:4px;max-height:210px;overflow-y:auto;"></div>
+        <div style="margin-top:8px;padding:6px;background:#0f172a;border:1px solid #334155;border-radius:5px;display:flex;flex-direction:column;gap:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span id="selectedTileLabel" style="color:#fbbf24;font-weight:bold;">Oak Floor (#15)</span>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:#cbd5e1;" title="Place painted custom tiles as movable/Z-sortable furniture pieces">
+              <input id="tileAsFurnitureToggle" type="checkbox" /> As Furniture
+            </label>
+            <label style="display:flex;align-items:center;gap:4px;cursor:pointer;color:#cbd5e1;">
+              <input id="autoTileToggle" type="checkbox" checked /> Auto-tile
+            </label>
+          </div>
+          <div style="display:flex;justify-content:space-between;align-items:center;font-size:11px;">
+            <span style="color:#94a3b8;">Stack layer</span>
+            <span style="display:flex;align-items:center;gap:4px;">
+              <button id="layerMinus" style="padding:1px 7px;">-</button>
+              <span id="stackLayerLabel" style="min-width:14px;text-align:center;color:#e2e8f0;font-weight:bold;">0</span>
+              <button id="layerPlus" style="padding:1px 7px;">+</button>
+            </span>
+          </div>
+        </div>
+      </div>
+      <div class="panel">
+        <h2>
+          <span>Objects</span>
+          <span id="objCount">0</span>
+        </h2>
+        <div class="list" id="objectList"></div>
+      </div>
+      <div class="panel" id="inspectorPanel">
+        <h2>
+          <span>Inspector</span>
+          <span style="display:flex;gap:4px;align-items:center;flex-wrap:wrap;">
+            <label style="font-size:10px;color:#cbd5e1;display:flex;align-items:center;gap:3px;cursor:pointer;" title="Move all pieces in the same group together">
+              <input id="moveOverlapGroupToggle" type="checkbox" /> Group
+            </label>
+            <button id="groupSelectedBtn" style="padding:2px 5px;" title="Group Shift+Clicked furniture pieces together">Group Sel</button>
+            <button id="ungroupSelectedBtn" style="padding:2px 5px;" title="Ungroup selected furniture">Ungroup</button>
+            <button id="inspectPixelEditBtn" style="padding:2px 6px;" title="Edit selected furniture pixels">Edit Pixels</button>
+            <button id="duplicateSelected" class="primary" style="padding:2px 6px;" title="Duplicate selected object (Ctrl/Cmd+D)">Duplicate</button>
+            <button id="deleteSelected" class="danger" style="padding:2px 6px;">Delete</button>
+          </span>
+        </h2>
+        <div id="inspectorBody" style="color:#64748b;">Click any box or NPC on the map to move or resize it.</div>
+      </div>
+      <div class="panel">
+        <h2>Export (gameData.js)</h2>
+        <textarea id="exportBox" readonly></textarea>
+      </div>
+    </div>
+  </div>
+  <div id="pixelEditorModal" style="display:none;position:fixed;inset:0;z-index:1000;background:rgba(9,13,22,0.86);align-items:center;justify-content:center;">
+    <div style="background:#1e293b;border:1px solid #475569;border-radius:8px;padding:12px;display:flex;gap:12px;max-width:96vw;max-height:94vh;box-shadow:0 16px 40px rgba(0,0,0,0.6);">
+      <div style="display:flex;flex-direction:column;align-items:center;gap:6px;">
+        <div style="display:flex;justify-content:space-between;width:100%;align-items:center;">
+          <span id="pxModalTitle" style="font-size:12px;font-weight:bold;color:#fbbf24;">Pixel Tile Editor (64×128)</span>
+          <span id="pxCoordStatus" style="font-size:11px;color:#94a3b8;">x: -, y: -</span>
+        </div>
+        <div id="pxCanvasWrap" style="position:relative;border:1px solid #64748b;background:repeating-conic-gradient(#334155 0% 25%, #1e293b 0% 50%) 50% / 16px 16px;">
+          <canvas id="pxCanvas" width="256" height="512" style="display:block;cursor:crosshair;image-rendering:pixelated;"></canvas>
+        </div>
+      </div>
+      <div style="width:230px;display:flex;flex-direction:column;gap:8px;font-size:11px;">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+          <span style="color:#94a3b8;font-weight:bold;text-transform:uppercase;">Tools</span>
+          <button id="pxCloseBtn" class="danger" style="padding:2px 8px;">✕ Close</button>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;">
+          <button id="pxToolPencil" class="primary">Pencil</button>
+          <button id="pxToolEraser">Eraser</button>
+          <button id="pxToolFill">Fill</button>
+          <button id="pxToolDropper">Eyedropper</button>
+          <button id="pxToolMagic">Magic Select</button>
+          <label style="color:#cbd5e1;display:flex;align-items:center;justify-content:center;gap:4px;background:#0f172a;border:1px solid #334155;border-radius:4px;padding:2px 4px;">Tol:
+            <input id="pxMagicTol" type="number" min="0" max="255" value="24" style="width:50px;padding:2px 4px;" />
+          </label>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <label style="color:#cbd5e1;display:flex;align-items:center;gap:4px;">Size:
+            <input id="pxBrushSize" type="number" min="1" max="64" value="1" style="width:44px;" /> px
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;cursor:pointer;">
+            <input id="pxGridToggle" type="checkbox" checked /> Grid
+          </label>
+          <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;cursor:pointer;">
+            <input id="pxGuideToggle" type="checkbox" checked /> Iso
+          </label>
+        </div>
+        <div style="display:flex;align-items:center;gap:8px;">
+          <input id="pxColorPicker" type="color" value="#6b7280" style="width:36px;height:28px;border:none;background:none;cursor:pointer;" />
+          <input id="pxHexInput" type="text" value="#6b7280" style="width:74px;" />
+          <label style="display:flex;align-items:center;gap:4px;color:#cbd5e1;cursor:pointer;">
+            <input id="pxFrontLayerToggle" type="checkbox" /> Front Z
+          </label>
+        </div>
+        <div style="display:flex;align-items:center;gap:6px;width:100%;box-sizing:border-box;">
+          <span style="color:#cbd5e1;flex-shrink:0;">Opacity:</span>
+          <input id="pxAlphaSlider" type="range" min="0" max="100" value="100" style="flex:1;min-width:0;cursor:pointer;" />
+          <input id="pxAlphaInput" type="number" min="0" max="100" value="100" style="width:52px;padding:2px 4px;flex-shrink:0;" />
+          <span style="color:#cbd5e1;flex-shrink:0;">%</span>
+        </div>
+        <div id="pxSelActions" style="display:none;flex-direction:column;gap:4px;background:#0f172a;border:1px solid #38bdf8;border-radius:6px;padding:6px;">
+          <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span id="pxSelCount" style="color:#38bdf8;font-weight:bold;">Selected: 0 px</span>
+            <button id="pxDeselectBtn" style="padding:2px 6px;">Deselect</button>
+          </div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            <button id="pxSelColorBtn" title="Apply current color to selection">Apply Color</button>
+            <button id="pxSelAlphaBtn" title="Apply current opacity % to selection">Apply Opacity</button>
+            <button id="pxSelBothBtn" class="primary" title="Apply both color and opacity to selection">Color + Opacity</button>
+            <button id="pxSelEraseBtn" class="danger" title="Clear selected pixels">Erase Sel</button>
+          </div>
+        </div>
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:6px;">
+          <label style="color:#cbd5e1;display:flex;align-items:center;gap:4px;">BG:
+            <select id="pxBgSelect">
+              <option value="dark" selected>Dark Check</option>
+              <option value="light">Light Check</option>
+              <option value="magenta">Magenta</option>
+              <option value="green">Lime</option>
+              <option value="black">Black</option>
+              <option value="white">White</option>
+            </select>
+          </label>
+          <span style="color:#64748b;">Transparent key</span>
+        </div>
+        <div>
+          <div style="color:#94a3b8;margin-bottom:4px;">Tile Palette Swatches</div>
+          <div id="pxSwatches" style="display:grid;grid-template-columns:repeat(8,1fr);gap:3px;"></div>
+        </div>
+        <div style="display:grid;grid-template-columns:repeat(2,1fr);gap:4px;">
+          <button id="pxUndoBtn">Undo</button>
+          <button id="pxRedoBtn">Redo</button>
+          <button id="pxFlipHBtn">Flip H</button>
+          <button id="pxClearBtn" class="danger">Clear</button>
+        </div>
+        <div style="display:flex;flex-direction:column;gap:5px;margin-top:auto;">
+          <input id="pxTileNameInput" type="text" value="Custom Tile" placeholder="Tile name" />
+          <div id="pxKitSaveRow" style="display:grid;grid-template-columns:1fr 1fr;gap:4px;">
+            <button id="pxSaveKitBtn" class="primary" style="background:#059669;padding:6px;" title="Save PNG permanently into the active kit">Save</button>
+            <button id="pxSaveAsKitBtn" class="primary" style="padding:6px;" title="Save as a new named PNG in the active kit">Save As...</button>
+          </div>
+          <button id="pxSaveUseBtn" style="padding:5px;">Use Brush (Session)</button>
+          <button id="pxSaveAsFurnBtn" class="primary" style="display:none;padding:5px;" title="Save edited pixels as a new furniture piece on the map">Save As New Piece...</button>
+          <button id="pxDownloadBtn">Download PNG</button>
+        </div>
+      </div>
+    </div>
+  </div>
+  <script type="module" src="./src/editor.js?v=144"></script>
+</body>
+</html>

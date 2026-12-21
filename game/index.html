@@ -1,0 +1,187 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta
+    name="viewport"
+    content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover"
+  />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>Corporate Climb: Dreg to CEO</title>
+  <link rel="icon" type="image/png" sizes="32x32" href="./favicon-32.png" />
+  <link rel="apple-touch-icon" sizes="180x180" href="./apple-touch-icon.png" />
+  <link rel="stylesheet" href="./styles.css?v=18" />
+</head>
+<body>
+  <div id="app-shell">
+    <div id="viewport-frame">
+      <canvas id="game-canvas" width="568" height="320" aria-label="Corporate Climb: Dreg to CEO"></canvas>
+      <canvas id="ui-canvas" width="1704" height="960" aria-hidden="true"></canvas>
+
+      <div id="safe-probe" aria-hidden="true"></div>
+
+      <!-- Top-right quick HUD pills (Settings + Menu on all screen sizes) -->
+      <div id="top-controls" aria-label="Quick controls">
+        <button id="btn-settings" class="hud-pill" type="button" aria-expanded="false" title="Settings">SETTINGS</button>
+        <button id="btn-menu-pill" class="hud-pill" type="button" title="Open Menu (Esc)">MENU</button>
+      </div>
+
+      <!-- Dedicated Settings Overlay with descriptions -->
+      <div id="settings-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="settings-title">
+        <div class="settings-card">
+          <div class="settings-header">
+            <span id="settings-title">SETTINGS</span>
+            <button id="btn-settings-close" class="hud-pill settings-close-btn" type="button">CLOSE</button>
+          </div>
+
+          <div class="settings-list">
+            <div class="settings-row">
+              <div class="settings-info">
+                <div class="settings-label">SOUND EFFECTS (SFX)</div>
+                <div class="settings-desc">8-bit menu, battle, and UI sound effects.</div>
+              </div>
+              <button id="btn-audio" class="hud-pill settings-toggle" type="button">ON</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-info">
+                <div class="settings-label">BACKGROUND MUSIC</div>
+                <div class="settings-desc">Procedural corporate chiptune soundtrack.</div>
+              </div>
+              <button id="btn-bgm-toggle" class="hud-pill settings-toggle" type="button">ON</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-info">
+                <div class="settings-label">ALWAYS RUN</div>
+                <div class="settings-desc">Sprint automatically when moving (or hold Shift / D-Pad rim).</div>
+              </div>
+              <button id="btn-run-toggle" class="hud-pill settings-toggle" type="button">OFF</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-info">
+                <div class="settings-label">TAP TO MOVE</div>
+                <div class="settings-desc">Tap or click floor, NPCs, and couches to walk there.</div>
+              </div>
+              <button id="btn-tap-toggle" class="hud-pill settings-toggle" type="button">ON</button>
+            </div>
+
+            <div class="settings-row">
+              <div class="settings-info">
+                <div class="settings-label">TOUCH PAD (D-PAD)</div>
+                <div class="settings-desc">Show on-screen 8-way D-Pad and A / B buttons.</div>
+              </div>
+              <button id="btn-touch-toggle" class="hud-pill settings-toggle" type="button">OFF</button>
+            </div>
+
+            <div class="settings-row settings-savecode">
+              <div class="settings-info">
+                <div class="settings-label">SAVE CODE</div>
+                <div class="settings-desc">Paste a save code to restore progress, or copy your current save code.</div>
+                <div class="savecode-controls">
+                  <input
+                    id="save-code-input"
+                    type="text"
+                    placeholder="Paste save code..."
+                    autocomplete="off"
+                    autocorrect="off"
+                    autocapitalize="off"
+                    spellcheck="false"
+                    aria-label="Save Code"
+                  />
+                  <button id="btn-savecode-load" class="hud-pill savecode-btn" type="button">LOAD</button>
+                  <button id="btn-savecode-copy" class="hud-pill savecode-btn" type="button">COPY</button>
+                </div>
+                <div id="save-code-status" class="settings-desc savecode-status" aria-live="polite"></div>
+              </div>
+            </div>
+
+            <div class="settings-row settings-savecode">
+              <div class="settings-info">
+                <div class="settings-label">SUPPORT A DOG SHELTER (OPTIONAL)</div>
+                <div class="settings-desc">If you love this game, consider supporting a dog shelter! 100% optional—opens the shelter's official site in Safari (no in-game perks). Only anonymous tap counts are recorded.</div>
+                <div id="charity-buttons" class="charity-buttons"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Dog Shelter Modal (opened from Title / Victory buttons) -->
+      <div id="charity-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="charity-title">
+        <div class="settings-card">
+          <div class="settings-header">
+            <span id="charity-title">SUPPORT A DOG SHELTER</span>
+            <button id="btn-charity-close" class="hud-pill" type="button" aria-label="Close">✕</button>
+          </div>
+          <div class="settings-body">
+            <div class="settings-row settings-savecode">
+              <div class="settings-info">
+                <div class="settings-desc">If you love this game, consider supporting a dog shelter! 100% optional—opens the shelter's official site in Safari (no in-game perks). Only anonymous tap counts are recorded.</div>
+                <div id="charity-modal-buttons" class="charity-buttons"></div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- What's New / Floor Update Modal -->
+      <div id="whatsnew-overlay" class="hidden" role="dialog" aria-modal="true" aria-labelledby="whatsnew-title">
+        <div class="settings-card">
+          <div class="settings-header">
+            <span id="whatsnew-title">CORPORATE MEMO</span>
+            <button id="btn-whatsnew-close" class="hud-pill" type="button" aria-label="Close">✕</button>
+          </div>
+          <div class="settings-body">
+            <div class="settings-row settings-savecode">
+              <div class="settings-info">
+                <div id="whatsnew-desc" class="settings-desc"></div>
+                <div class="charity-buttons">
+                  <button id="btn-whatsnew-action" class="hud-pill charity-btn hidden" type="button">UPDATE ON APP STORE</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- Virtual Touch Controls (auto-shown on touch devices or when PAD toggled) -->
+      <div id="touch-overlay" class="hidden" aria-hidden="true">
+        <div id="dpad-cluster" class="xbox-dpad" role="group" aria-label="8-way D-Pad">
+          <div class="dpad-dish">
+            <div class="dpad-glow" id="dpad-glow"></div>
+            <div class="dpad-cross"></div>
+            <div class="dpad-hub"></div>
+            <div class="dpad-thumb" id="dpad-thumb"></div>
+          </div>
+        </div>
+
+        <div id="action-cluster">
+          <button id="touch-b" class="ab-btn btn-b" type="button" aria-label="Cancel or Back">B</button>
+          <button id="touch-a" class="ab-btn btn-a" type="button" aria-label="Interact or Confirm">A</button>
+        </div>
+      </div>
+
+      <!-- Native Name Entry Overlay (for iPhone/Android soft keyboard + desktop) -->
+      <div id="name-entry-overlay" class="hidden" aria-hidden="true">
+        <input
+          id="name-input"
+          type="text"
+          maxlength="12"
+          value="Dean"
+          autocomplete="off"
+          autocorrect="off"
+          autocapitalize="words"
+          spellcheck="false"
+          aria-label="Employee Name"
+        />
+        <button id="name-confirm-btn" type="button">CONFIRM</button>
+      </div>
+    </div>
+  </div>
+
+  <script type="module" src="./src/game.js?v=360"></script>
+</body>
+</html>

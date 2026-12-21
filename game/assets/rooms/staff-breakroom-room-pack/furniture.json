@@ -1,0 +1,70 @@
+{
+  "room": "Staff Breakroom",
+  "picture": "staff-breakroom.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "trash bin",
+      "file": "furniture/01-trash-bin.png",
+      "x": 252,
+      "y": 106,
+      "foot": 160
+    },
+    {
+      "name": "stack of cups",
+      "file": "furniture/02-stack-of-cups.png",
+      "x": 272,
+      "y": 141,
+      "foot": 160
+    },
+    {
+      "name": "refrigerator",
+      "file": "furniture/03-refrigerator.png",
+      "x": 149,
+      "y": 51,
+      "foot": 163
+    },
+    {
+      "name": "counter with coffee machine and mugs",
+      "file": "furniture/04-counter-with-coffee-machine-and-mugs.png",
+      "x": 280,
+      "y": 102,
+      "foot": 197
+    },
+    {
+      "name": "vending machine",
+      "file": "furniture/05-vending-machine.png",
+      "x": 44,
+      "y": 120,
+      "foot": 216
+    },
+    {
+      "name": "potted fern",
+      "file": "furniture/06-potted-fern.png",
+      "x": 354,
+      "y": 197,
+      "foot": 260
+    },
+    {
+      "name": "chair by left side of table",
+      "file": "furniture/07-chair-by-left-side-of-table.png",
+      "x": 126,
+      "y": 173,
+      "foot": 276
+    },
+    {
+      "name": "round table with vase",
+      "file": "furniture/08-round-table-with-vase.png",
+      "x": 195,
+      "y": 190,
+      "foot": 289
+    },
+    {
+      "name": "chair in front of table",
+      "file": "furniture/09-chair-in-front-of-table.png",
+      "x": 226,
+      "y": 251,
+      "foot": 302
+    }
+  ]
+}

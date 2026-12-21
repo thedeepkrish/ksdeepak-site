@@ -1,0 +1,84 @@
+{
+  "room": "Orientation room",
+  "picture": "orientation-room.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "brass pot with fern",
+      "file": "furniture/01-brass-pot-with-fern.png",
+      "x": 200,
+      "y": 69,
+      "foot": 133
+    },
+    {
+      "name": "back chair (left)",
+      "file": "furniture/02-back-chair-left.png",
+      "x": 262,
+      "y": 104,
+      "foot": 150
+    },
+    {
+      "name": "back chair (middle)",
+      "file": "furniture/03-back-chair-middle.png",
+      "x": 291,
+      "y": 119,
+      "foot": 170
+    },
+    {
+      "name": "chair at table's left end",
+      "file": "furniture/04-chair-at-table-s-left-end.png",
+      "x": 158,
+      "y": 130,
+      "foot": 176
+    },
+    {
+      "name": "back chair (right)",
+      "file": "furniture/05-back-chair-right.png",
+      "x": 323,
+      "y": 135,
+      "foot": 188
+    },
+    {
+      "name": "chair at table's front side (middle)",
+      "file": "furniture/06-chair-at-table-s-front-side-middle.png",
+      "x": 262,
+      "y": 150,
+      "foot": 189
+    },
+    {
+      "name": "chair at table's front corner",
+      "file": "furniture/07-chair-at-table-s-front-corner.png",
+      "x": 297,
+      "y": 170,
+      "foot": 220
+    },
+    {
+      "name": "glass side table",
+      "file": "furniture/08-glass-side-table.png",
+      "x": 361,
+      "y": 168,
+      "foot": 225
+    },
+    {
+      "name": "potted palm",
+      "file": "furniture/09-potted-palm.png",
+      "x": 408,
+      "y": 134,
+      "foot": 233
+    },
+    {
+      "name": "conference table",
+      "file": "furniture/10-conference-table.png",
+      "x": 162,
+      "y": 151,
+      "foot": 250
+    },
+    {
+      "name": "lectern with laptop",
+      "file": "furniture/11-lectern-with-laptop.png",
+      "x": 329,
+      "y": 215,
+      "foot": 283
+    }
+  ]
+}

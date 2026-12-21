@@ -1,0 +1,56 @@
+{
+  "room": "Lobby",
+  "picture": "lobby.png",
+  "about": "Each piece over its shadow, cut out of the room. x, y: the top-left of its image in the room's picture. Draw them in the order listed (by foot, the larger nearer) over the picture without furniture.",
+  "pieces": [
+    {
+      "name": "turnstile gates",
+      "file": "furniture/01-turnstile-gates.png",
+      "x": 197,
+      "y": 89,
+      "foot": 172
+    },
+    {
+      "name": "potted fern plant",
+      "file": "furniture/02-potted-fern-plant.png",
+      "x": 46,
+      "y": 166,
+      "foot": 210
+    },
+    {
+      "name": "grey sofa",
+      "file": "furniture/03-grey-sofa.png",
+      "x": 75,
+      "y": 132,
+      "foot": 219
+    },
+    {
+      "name": "reception desk",
+      "file": "furniture/04-reception-desk.png",
+      "x": 317,
+      "y": 166,
+      "foot": 244
+    },
+    {
+      "name": "black armchair (right)",
+      "file": "furniture/05-black-armchair-right.png",
+      "x": 305,
+      "y": 232,
+      "foot": 278
+    },
+    {
+      "name": "wooden side table",
+      "file": "furniture/06-wooden-side-table.png",
+      "x": 285,
+      "y": 253,
+      "foot": 289
+    },
+    {
+      "name": "black armchair (front)",
+      "file": "furniture/07-black-armchair-front.png",
+      "x": 246,
+      "y": 263,
+      "foot": 308
+    }
+  ]
+}

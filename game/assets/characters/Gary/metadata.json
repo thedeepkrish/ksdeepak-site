@@ -1,0 +1,239 @@
+{
+  "group_id": "3928f117-472a-463b-9c69-4fe2eea160f7",
+  "states": [
+    {
+      "character": {
+        "id": "d8513ec6-8dce-4ed8-a03c-3ae90c89eb40",
+        "name": "Idle",
+        "prompt": "Gary (IT Helpdesk Gatekeeper)\n\nExhausted IT support lead. Medium-tan skin, receding dark hair, tired half-lidded eyes, patchy stubble. Oversized cobalt-blue polo shirt with a heavy multi-keycard lanyard, khaki cargo pants, worn grey sneakers",
+        "size": {
+          "width": 64,
+          "height": 64
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-11-29T21:59:50.174340+00:00"
+      },
+      "folder": "Idle",
+      "frames": {
+        "rotations": {
+          "south": "Idle/rotations/south.png",
+          "south-east": "Idle/rotations/south-east.png",
+          "east": "Idle/rotations/east.png",
+          "north-east": "Idle/rotations/north-east.png",
+          "north": "Idle/rotations/north.png",
+          "north-west": "Idle/rotations/north-west.png",
+          "west": "Idle/rotations/west.png",
+          "south-west": "Idle/rotations/south-west.png"
+        },
+        "animations": {
+          "Walking": {
+            "south-west": [
+              "Idle/animations/Walking/south-west/frame_000.png",
+              "Idle/animations/Walking/south-west/frame_001.png",
+              "Idle/animations/Walking/south-west/frame_002.png",
+              "Idle/animations/Walking/south-west/frame_003.png",
+              "Idle/animations/Walking/south-west/frame_004.png",
+              "Idle/animations/Walking/south-west/frame_005.png",
+              "Idle/animations/Walking/south-west/frame_006.png",
+              "Idle/animations/Walking/south-west/frame_007.png"
+            ],
+            "south-east": [
+              "Idle/animations/Walking/south-east/frame_000.png",
+              "Idle/animations/Walking/south-east/frame_001.png",
+              "Idle/animations/Walking/south-east/frame_002.png",
+              "Idle/animations/Walking/south-east/frame_003.png",
+              "Idle/animations/Walking/south-east/frame_004.png",
+              "Idle/animations/Walking/south-east/frame_005.png",
+              "Idle/animations/Walking/south-east/frame_006.png",
+              "Idle/animations/Walking/south-east/frame_007.png"
+            ],
+            "east": [
+              "Idle/animations/Walking/east/frame_000.png",
+              "Idle/animations/Walking/east/frame_001.png",
+              "Idle/animations/Walking/east/frame_002.png",
+              "Idle/animations/Walking/east/frame_003.png",
+              "Idle/animations/Walking/east/frame_004.png",
+              "Idle/animations/Walking/east/frame_005.png",
+              "Idle/animations/Walking/east/frame_006.png",
+              "Idle/animations/Walking/east/frame_007.png"
+            ],
+            "south": [
+              "Idle/animations/Walking/south/frame_000.png",
+              "Idle/animations/Walking/south/frame_001.png",
+              "Idle/animations/Walking/south/frame_002.png",
+              "Idle/animations/Walking/south/frame_003.png",
+              "Idle/animations/Walking/south/frame_004.png",
+              "Idle/animations/Walking/south/frame_005.png",
+              "Idle/animations/Walking/south/frame_006.png",
+              "Idle/animations/Walking/south/frame_007.png"
+            ],
+            "west": [
+              "Idle/animations/Walking/west/frame_000.png",
+              "Idle/animations/Walking/west/frame_001.png",
+              "Idle/animations/Walking/west/frame_002.png",
+              "Idle/animations/Walking/west/frame_003.png",
+              "Idle/animations/Walking/west/frame_004.png",
+              "Idle/animations/Walking/west/frame_005.png",
+              "Idle/animations/Walking/west/frame_006.png",
+              "Idle/animations/Walking/west/frame_007.png"
+            ],
+            "north-east": [
+              "Idle/animations/Walking/north-east/frame_000.png",
+              "Idle/animations/Walking/north-east/frame_001.png",
+              "Idle/animations/Walking/north-east/frame_002.png",
+              "Idle/animations/Walking/north-east/frame_003.png",
+              "Idle/animations/Walking/north-east/frame_004.png",
+              "Idle/animations/Walking/north-east/frame_005.png",
+              "Idle/animations/Walking/north-east/frame_006.png",
+              "Idle/animations/Walking/north-east/frame_007.png"
+            ],
+            "north-west": [
+              "Idle/animations/Walking/north-west/frame_000.png",
+              "Idle/animations/Walking/north-west/frame_001.png",
+              "Idle/animations/Walking/north-west/frame_002.png",
+              "Idle/animations/Walking/north-west/frame_003.png",
+              "Idle/animations/Walking/north-west/frame_004.png",
+              "Idle/animations/Walking/north-west/frame_005.png",
+              "Idle/animations/Walking/north-west/frame_006.png",
+              "Idle/animations/Walking/north-west/frame_007.png"
+            ],
+            "north": [
+              "Idle/animations/Walking/north/frame_000.png",
+              "Idle/animations/Walking/north/frame_001.png",
+              "Idle/animations/Walking/north/frame_002.png",
+              "Idle/animations/Walking/north/frame_003.png",
+              "Idle/animations/Walking/north/frame_004.png",
+              "Idle/animations/Walking/north/frame_005.png",
+              "Idle/animations/Walking/north/frame_006.png",
+              "Idle/animations/Walking/north/frame_007.png"
+            ]
+          }
+        }
+      }
+    },
+    {
+      "character": {
+        "id": "a44d43ea-5c16-41df-91ac-9b4fb4ac66b0",
+        "name": "Scratching his head",
+        "prompt": "Gary (IT Helpdesk Gatekeeper)\n\nExhausted IT support lead. Medium-tan skin, receding dark hair, tired half-lidded eyes, patchy stubble. Oversized cobalt-blue polo shirt with a heavy multi-keycard lanyard, khaki cargo pants, worn grey sneakers",
+        "size": {
+          "width": 64,
+          "height": 64
+        },
+        "template_id": "mannequin",
+        "directions": 8,
+        "view": "low top-down",
+        "created_at": "2026-12-20T23:50:18.246127+00:00"
+      },
+      "folder": "Scratching_his_head",
+      "frames": {
+        "rotations": {
+          "south": "Scratching_his_head/rotations/south.png",
+          "south-east": "Scratching_his_head/rotations/south-east.png",
+          "east": "Scratching_his_head/rotations/east.png",
+          "north-east": "Scratching_his_head/rotations/north-east.png",
+          "north": "Scratching_his_head/rotations/north.png",
+          "north-west": "Scratching_his_head/rotations/north-west.png",
+          "west": "Scratching_his_head/rotations/west.png",
+          "south-west": "Scratching_his_head/rotations/south-west.png"
+        },
+        "animations": {
+          "scratch_head_wondering_what_happened_and_inspect_s": {
+            "north-east": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-east/frame_008.png"
+            ],
+            "east": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/east/frame_008.png"
+            ],
+            "west": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/west/frame_008.png"
+            ],
+            "south-west": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-west/frame_008.png"
+            ],
+            "south": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south/frame_008.png"
+            ],
+            "south-east": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/south-east/frame_008.png"
+            ],
+            "north-west": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north-west/frame_008.png"
+            ],
+            "north": [
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_000.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_001.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_002.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_003.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_004.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_005.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_006.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_007.png",
+              "Scratching_his_head/animations/scratch_head_wondering_what_happened_and_inspect_s/north/frame_008.png"
+            ]
+          }
+        }
+      }
+    }
+  ],
+  "export_version": "3.1",
+  "export_date": "2026-12-21T00:14:43.313105"
+}
