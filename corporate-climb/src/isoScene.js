@@ -1,6 +1,6 @@
 // isoScene.js — Spacious 22x12 2:1 Isometric OmniSynergy HQ Lobby (900x510)
 // with generated architectural backdrop and rounded, non-blocky pixel-art isometric props.
-import { EDITOR_SAVED_OVERRIDES, EDITOR_CUSTOM_MAPS } from './editorSavedRooms.js?v=43';
+import { EDITOR_SAVED_OVERRIDES, EDITOR_CUSTOM_MAPS } from './editorSavedRooms.js?v=46';
 
 export const ISO_COLS = 16;
 export const ISO_ROWS = 16;

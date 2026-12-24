@@ -3,7 +3,7 @@ set -euo pipefail
 
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 SRC_WWW="${1:-$SCRIPT_DIR/../www}"
-DEST_GAME="$SCRIPT_DIR/game"
+DEST_GAME="$SCRIPT_DIR/corporate-climb"
 
 if [ ! -d "$SRC_WWW" ]; then
   echo "Error: source www directory not found at: $SRC_WWW" >&2

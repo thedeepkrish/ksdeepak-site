@@ -27,13 +27,14 @@ import {
   buildF3RoomBackdrops,
   loadF3RoomAssets,
   drawIsoProp,
-} from './isoScene.js?v=264';
-import * as savedRoomsMod from './editorSavedRooms.js?v=43';
+} from './isoScene.js?v=266';
+import * as savedRoomsMod from './editorSavedRooms.js?v=46';
 const EDITOR_OVERRIDES_VERSION = savedRoomsMod.EDITOR_OVERRIDES_VERSION || 0;
 const EDITOR_SAVED_OVERRIDES = savedRoomsMod.EDITOR_SAVED_OVERRIDES || {};
 const EDITOR_CUSTOM_MAPS = savedRoomsMod.EDITOR_CUSTOM_MAPS || {};
 import {
   PROMOTION_RANKS,
+  ACHIEVEMENTS,
   ITEMS,
   HERO_MOVES,
   ENEMY_BRENDA,
@@ -51,7 +52,7 @@ import {
   F3_ROOMS,
   CHARITY_CONFIG,
   APP_RELEASE_CONFIG,
-} from './gameData.js?v=219';
+} from './gameData.js?v=222';
 
 // Apply any custom maps + colliders/interactables/doors/npcs overrides saved from editor.html
 function applyEditorRoomDataOverrides() {
@@ -94,8 +95,8 @@ function applyEditorRoomDataOverrides() {
   } catch (_) {}
 }
 applyEditorRoomDataOverrides();
-import { audio } from './audio.js?v=74';
-import { platform } from './platform.js?v=72';
+import { audio } from './audio.js?v=75';
+import { platform } from './platform.js?v=73';
 
 const LOGICAL_HEIGHT = 320;
 const MIN_LOGICAL_WIDTH = 240;
@@ -155,8 +156,10 @@ class CorporateClimbGame {
     this.runMode = false;
     this.dpadSprint = false;
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
-    this.tapToMoveEnabled = !platform.isTouch;
+    this.tapToMoveEnabled = true;
+    this.showGoalEnabled = localStorage.getItem('cc_show_goal') !== 'false';
     this.safe = { top: 8, right: 8, bottom: 8, left: 8 };
 
     // Game State
@@ -167,11 +170,58 @@ class CorporateClimbGame {
     this.timeMs = 0;
     this.lastFrameTime = performance.now();
     this.stepSoundTimer = 0;
+    this.interactCooldown = 0;
+    this.nearbyPromptRect = null;
+    this.nearbyActionOffset = 0;
+    this.nearbyActionKey = '';
+    this.nearbyActionRects = [];
+    this.nearbySwapRect = null;
+    this.sceneEnteredAt = performance.now();
+    this.lastStallTrackAt = 0;
+    this.cornerSlideDir = 0;
+    this.cornerSlideTimer = 0;
 
     this.state = this.createInitialState();
     this.hasSave = false;
     this.titleCursor = 0; // 0 = NEW GAME, 1 = CONTINUE
     this.loadSavedProgressIfAvailable();
+    platform.track('app_open', {
+      has_save: this.hasSave,
+      scene: this.scene,
+      rank_level: (this.state.hero?.rankIndex || 0) + 1,
+    });
+    if (typeof window !== 'undefined') {
+      window.addEventListener('error', (ev) => {
+        platform.track('client_error', {
+          message: String(ev.message || 'error').slice(0, 140),
+          scene: this.scene,
+          mode: this.mode,
+        });
+      });
+      window.addEventListener('unhandledrejection', (ev) => {
+        platform.track('client_error', {
+          message: String(ev.reason?.message || ev.reason || 'rejection').slice(0, 140),
+          scene: this.scene,
+          mode: this.mode,
+        });
+      });
+      const trackSessionEnd = () => {
+        platform.track('session_end', {
+          last_scene: this.scene,
+          last_mode: this.mode,
+          last_goal: this.getObjectiveData?.()?.shortLine || '',
+          duration_sec: Math.round((Date.now() - (platform._sessionStartMs || Date.now())) / 1000),
+          hp: this.state?.hero?.hp ?? 0,
+          xp: this.state?.hero?.xp ?? 0,
+          rank_level: (this.state?.hero?.rankIndex || 0) + 1,
+        });
+        platform.flushAnalytics();
+      };
+      window.addEventListener('pagehide', trackSessionEnd);
+      document.addEventListener('visibilitychange', () => {
+        if (document.visibilityState === 'hidden') trackSessionEnd();
+      });
+    }
     platform.onCloudSave((saved) => {
       if (saved && saved.hero) {
         this.hasSave = true;
@@ -265,6 +315,9 @@ class CorporateClimbGame {
     this.titleBackdrop = titleBackdrop;
     this.f3RoomAssets = f3RoomAssets;
     this.assetsReady = true;
+    platform.track('perf_boot', {
+      asset_load_ms: Math.round(performance.now()),
+    });
   }
 
   createInitialState() {
@@ -280,6 +333,8 @@ class CorporateClimbGame {
         maxHp: 45,
         xp: 0,
         rankIndex: 0,
+        floorBonusAtk: 0,
+        xpExcess: 0,
       },
       bag: {
         access_badge: 0,
@@ -348,7 +403,9 @@ class CorporateClimbGame {
 
   getWorldZoom() {
     const { tw } = this.getTileSize();
-    return ISO_TW / tw;
+    const base = ISO_TW / tw;
+    const roomZoom = this.scene === 'ORIENTATION' || this.scene === 'F3_BREAKROOM' ? 1.25 : 1.15;
+    return base * roomZoom;
   }
 
   getActiveNpcs() {
@@ -367,8 +424,13 @@ class CorporateClimbGame {
   }
 
   enterOrientationRoom(silent = false) {
+    const prevScene = this.scene;
+    const timeInPrevSec = Math.round((performance.now() - (this.sceneEnteredAt || performance.now())) / 1000);
+    this.sceneEnteredAt = performance.now();
     this.scene = 'ORIENTATION';
+    platform.track('scene_enter', { scene: 'ORIENTATION', from_scene: prevScene, time_in_prev_sec: timeInPrevSec });
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.state.hero.gx = 1.1;
     this.state.hero.gy = 3.5;
@@ -386,6 +448,7 @@ class CorporateClimbGame {
   enterCubicleFloor() {
     this.scene = 'F3_BREAKROOM';
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.state.hero.gx = 1.2;
     this.state.hero.gy = 2.9;
@@ -412,6 +475,10 @@ class CorporateClimbGame {
   enterF3Room(roomId, spawnGx, spawnGy, spawnDir = 'NE', fromRoomId = null) {
     const targetRoom = F3_ROOMS[roomId];
     if (!targetRoom) return;
+    const prevScene = this.scene;
+    const timeInPrevSec = Math.round((performance.now() - (this.sceneEnteredAt || performance.now())) / 1000);
+    this.sceneEnteredAt = performance.now();
+    platform.track('scene_enter', { scene: roomId, from_scene: prevScene, time_in_prev_sec: timeInPrevSec });
     let gx = spawnGx;
     let gy = spawnGy;
     let dir = spawnDir;
@@ -448,6 +515,7 @@ class CorporateClimbGame {
     }
     this.scene = roomId;
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.state.hero.gx = gx;
     this.state.hero.gy = gy;
@@ -466,6 +534,7 @@ class CorporateClimbGame {
     }
     audio.blip();
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.state.hero.isMoving = false;
     this.elevatorCursor = this.scene === 'ORIENTATION' ? 1 : this.scene === 'LOBBY' ? 0 : 2;
@@ -475,6 +544,7 @@ class CorporateClimbGame {
   confirmElevatorFloor() {
     audio.confirm();
     const choice = this.elevatorCursor || 0;
+    platform.track('elevator_used', { from_scene: this.scene, to_floor: choice + 1 });
     this.mode = 'OVERWORLD';
     if (choice === 0) this.returnToLobby();
     else if (choice === 1) this.enterOrientationRoom(true);
@@ -482,8 +552,13 @@ class CorporateClimbGame {
   }
 
   returnToLobby() {
+    const prevScene = this.scene;
+    const timeInPrevSec = Math.round((performance.now() - (this.sceneEnteredAt || performance.now())) / 1000);
+    this.sceneEnteredAt = performance.now();
     this.scene = 'LOBBY';
+    platform.track('scene_enter', { scene: 'LOBBY', from_scene: prevScene, time_in_prev_sec: timeInPrevSec });
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.state.hero.gx = 5.5;
     this.state.hero.gy = 1.1;
@@ -516,6 +591,14 @@ class CorporateClimbGame {
       0,
       Math.min(PROMOTION_RANKS.length - 1, Number(this.state.hero.rankIndex) || 0)
     );
+    const savedNextRank = PROMOTION_RANKS[this.state.hero.rankIndex + 1];
+    const isSavedAtCap = Boolean(savedNextRank && (this.state.hero.xp || 0) >= savedNextRank.xpNeeded);
+    if (typeof this.state.hero.floorBonusAtk !== 'number') {
+      this.state.hero.floorBonusAtk = isSavedAtCap ? 2 : 0;
+    }
+    if (typeof this.state.hero.xpExcess !== 'number') {
+      this.state.hero.xpExcess = 0;
+    }
     this.state.bag = { ...this.state.bag, ...(saved.bag || {}) };
     this.state.flags = { ...this.state.flags, ...(saved.flags || {}) };
     if (!this.state.flags.trashBallResetV1) {
@@ -566,6 +649,8 @@ class CorporateClimbGame {
         maxHp: this.state.hero.maxHp,
         xp: this.state.hero.xp,
         rankIndex: this.state.hero.rankIndex,
+        floorBonusAtk: this.state.hero.floorBonusAtk || 0,
+        xpExcess: this.state.hero.xpExcess || 0,
       },
       bag: this.state.bag,
       flags: this.state.flags,
@@ -618,19 +703,19 @@ class CorporateClimbGame {
       },
       PARCEL3M: {
         scene: 'F3_MAILROOM',
-        hero: { name: heroName, gx: 1.3, gy: 5.0, dir: 'NE', hp: 65, maxHp: 65, xp: 140, rankIndex: 2 },
+        hero: { name: heroName, gx: 1.3, gy: 5.0, dir: 'NE', hp: 65, maxHp: 65, xp: 160, rankIndex: 2 },
         bag: { access_badge: 1, stress_ball: 2, mini_espresso: 3 },
         flags: { hasBadge: true, turnstileUnlocked: true, talkedSam: true, brendaDefeated: true, garyDefeated: true, tobyDefeated: true, visitedFloor3: true, trashBallResetV1: true },
       },
       BOARDROOM3W: {
         scene: 'F3_WARROOM',
-        hero: { name: heroName, gx: 1.3, gy: 5.0, dir: 'NE', hp: 75, maxHp: 75, xp: 205, rankIndex: 3 },
+        hero: { name: heroName, gx: 1.3, gy: 5.0, dir: 'NE', hp: 75, maxHp: 75, xp: 310, rankIndex: 3 },
         bag: { access_badge: 1, stress_ball: 2, mini_espresso: 3 },
         flags: { hasBadge: true, turnstileUnlocked: true, talkedSam: true, brendaDefeated: true, garyDefeated: true, tobyDefeated: true, chadDefeated: true, visitedFloor3: true, trashBallResetV1: true },
       },
       EXEC999: {
         scene: 'F3_BULLPEN',
-        hero: { name: heroName, gx: 4.0, gy: 7.0, dir: 'SE', hp: 95, maxHp: 95, xp: 250, rankIndex: 3 },
+        hero: { name: heroName, gx: 4.0, gy: 7.0, dir: 'SE', hp: 95, maxHp: 95, xp: 310, rankIndex: 3 },
         bag: { access_badge: 1, stress_ball: 5, mini_espresso: 5 },
         flags: { hasBadge: true, turnstileUnlocked: true, talkedSam: true, brendaDefeated: true, visitedFloor3: true, trashBallResetV1: true },
       },
@@ -665,6 +750,7 @@ class CorporateClimbGame {
     this.battle = null;
     this.pendingBossEnemy = null;
     this.clickTarget = null;
+    this.clickPath = null;
     this.pendingInteract = null;
     this.dialog.queue = [];
     this.mode = 'OVERWORLD';
@@ -850,7 +936,7 @@ class CorporateClimbGame {
         return;
       }
       const code = e.code;
-      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code)) {
+      if (['ArrowUp', 'ArrowDown', 'ArrowLeft', 'ArrowRight', 'Space'].includes(code) || (code === 'Tab' && this.mode === 'OVERWORLD')) {
         e.preventDefault();
       }
       audio.unlock();
@@ -1010,6 +1096,34 @@ class CorporateClimbGame {
         this.pressA();
         return;
       }
+      if (this.mode === 'OVERWORLD' && this.nearbySwapRect) {
+        const lpt = this.clientToLogical(e.clientX, e.clientY);
+        const sr = this.nearbySwapRect;
+        if (lpt && lpt.x >= sr.x && lpt.x <= sr.x + sr.w && lpt.y >= sr.y && lpt.y <= sr.y + sr.h) {
+          this.cycleNearbyAction();
+          return;
+        }
+      }
+      if (this.mode === 'OVERWORLD' && this.nearbyActionRects?.length) {
+        const lpt = this.clientToLogical(e.clientX, e.clientY);
+        const hit = lpt && this.nearbyActionRects.find(
+          (r) => lpt.x >= r.x && lpt.x <= r.x + r.w && lpt.y >= r.y && lpt.y <= r.y + r.h
+        );
+        if (hit) {
+          if (this.interactCooldown <= 0) hit.run();
+          return;
+        }
+      }
+      if (this.mode === 'OVERWORLD' && this.showGoalEnabled) {
+        const lpt = this.clientToLogical(e.clientX, e.clientY);
+        const gx = this.safe.left;
+        const gy = this.safe.top + 43;
+        const gw = Math.min(182, this.logicalWidth - gx - 12);
+        if (lpt && lpt.x >= gx && lpt.x <= gx + gw && lpt.y >= gy && lpt.y <= gy + 18) {
+          this.openObjectivesModal();
+          return;
+        }
+      }
       if (this.mode !== 'OVERWORLD' || !this.tapToMoveEnabled) return;
 
       const worldPt = this.clientToWorld(e.clientX, e.clientY);
@@ -1018,20 +1132,58 @@ class CorporateClimbGame {
       const { tw, th } = this.getTileSize();
       const isoPt = screenToIso(worldPt.x, worldPt.y, tw, th);
 
-      // Check if player clicked near an NPC
+      // Check if player clicked near an NPC (covers full sprite height from feet to head)
       this.pendingInteract = null;
       const clickedNpc = this.getActiveNpcs().find((n) => {
         const sp = isoToScreen(n.gx, n.gy, tw, th);
-        return Math.hypot(worldPt.x - sp.x, worldPt.y - (sp.y - 16)) < 22;
+        return Math.abs(worldPt.x - sp.x) < 20 && worldPt.y >= sp.y - 52 && worldPt.y <= sp.y + 12;
       });
       if (clickedNpc) {
         this.pendingInteract = { kind: 'npc', target: clickedNpc };
       }
 
-      this.clickTarget = {
-        gx: Math.max(0.5, Math.min(ISO_COLS - 0.5, isoPt.gx)),
-        gy: Math.max(0.5, Math.min(ISO_ROWS - 0.5, isoPt.gy)),
-      };
+      const f3Room = this.getF3Room();
+      const minGx = f3Room?.minGx ?? 0.2;
+      const minGy = f3Room?.minGy ?? 0.2;
+      const maxGx = f3Room?.cols ?? (this.scene === 'ORIENTATION' ? 8 : ISO_COLS);
+      const maxGy = f3Room?.rows ?? (this.scene === 'ORIENTATION' ? 7 : ISO_ROWS);
+      let tx = Math.max(minGx + 0.1, Math.min(maxGx - 0.1, isoPt.gx));
+      let ty = Math.max(minGy + 0.1, Math.min(maxGy - 0.1, isoPt.gy));
+
+      // If tapped inside a collider (e.g. desk/table), snap to nearest walkable point around it
+      if (this.collides(tx, ty)) {
+        const hero = this.state.hero;
+        let best = null;
+        let bestScore = Infinity;
+        for (const rad of [0.35, 0.65, 0.95, 1.25]) {
+          for (let a = 0; a < 12; a++) {
+            const ang = (a * Math.PI * 2) / 12;
+            const cx = tx + Math.cos(ang) * rad;
+            const cy = ty + Math.sin(ang) * rad;
+            if (!this.collides(cx, cy)) {
+              const score = rad + Math.hypot(cx - hero.gx, cy - hero.gy) * 0.15;
+              if (score < bestScore) {
+                bestScore = score;
+                best = { gx: cx, gy: cy };
+              }
+            }
+          }
+          if (best) break;
+        }
+        if (best) {
+          tx = best.gx;
+          ty = best.gy;
+        }
+      }
+
+      this.clickPath = this.findNpcPath(this.state.hero.gx, this.state.hero.gy, tx, ty);
+      this.clickStuckTimer = 0;
+      if (this.clickPath && this.clickPath.length > 0) {
+        const last = this.clickPath[this.clickPath.length - 1];
+        this.clickTarget = { gx: last.gx, gy: last.gy };
+      } else {
+        this.clickTarget = null;
+      }
     });
 
     // Settings Screen & Toggle Buttons
@@ -1040,9 +1192,16 @@ class CorporateClimbGame {
     const btnSettingsClose = document.getElementById('btn-settings-close');
     const btnAudio = document.getElementById('btn-audio');
     const btnBgm = document.getElementById('btn-bgm-toggle');
+    const btnHaptics = document.getElementById('btn-haptics-toggle');
     const btnRun = document.getElementById('btn-run-toggle');
     const btnTap = document.getElementById('btn-tap-toggle');
     const btnTouch = document.getElementById('btn-touch-toggle');
+    const btnGoal = document.getElementById('btn-goal-toggle');
+    const btnPush = document.getElementById('btn-push-toggle');
+    const rowPush = document.getElementById('settings-row-push');
+    if (rowPush && !platform.isIOS) rowPush.classList.add('hidden');
+    const btnRunPill = document.getElementById('btn-run-pill');
+    const btnTouchRun = document.getElementById('touch-run');
     const charityModalWrap = document.getElementById('charity-modal-buttons');
     const populateCharityButtons = (container) => {
       if (!container || container.dataset.bound) return;
@@ -1054,14 +1213,7 @@ class CorporateClimbGame {
         b.textContent = ch.name;
         b.onclick = () => {
           audio.confirm();
-          if (CHARITY_CONFIG.analyticsEndpoint) {
-            fetch(CHARITY_CONFIG.analyticsEndpoint, {
-              method: 'POST',
-              headers: { 'Content-Type': 'application/json' },
-              body: JSON.stringify({ charity: ch.id }),
-              keepalive: true,
-            }).catch(() => {});
-          }
+          platform.track('charity_click', { shelter_id: ch.id, scene: this.scene, mode: this.mode });
           platform.openExternalUrl(ch.url);
         };
         container.appendChild(b);
@@ -1093,9 +1245,24 @@ class CorporateClimbGame {
     this._syncSettingsUI = () => {
       syncToggleBtn(btnAudio, audio.enabled);
       syncToggleBtn(btnBgm, audio.bgmEnabled);
+      syncToggleBtn(btnHaptics, platform.hapticsEnabled);
       syncToggleBtn(btnRun, this.runMode);
       syncToggleBtn(btnTap, this.tapToMoveEnabled);
       syncToggleBtn(btnTouch, this.padEnabled);
+      syncToggleBtn(btnGoal, this.showGoalEnabled);
+      if (btnPush) {
+        const st = platform.pushStatus;
+        btnPush.textContent = st === 'granted' ? 'ON' : st === 'denied' || st === 'off' ? 'OFF' : 'ENABLE';
+        btnPush.classList.toggle('is-on', st === 'granted');
+      }
+      if (btnRunPill) {
+        btnRunPill.textContent = this.runMode ? 'RUN: ON' : 'RUN';
+        btnRunPill.classList.toggle('is-on', Boolean(this.runMode));
+      }
+      if (btnTouchRun) {
+        btnTouchRun.textContent = this.runMode ? 'RUN: ON' : 'RUN: OFF';
+        btnTouchRun.classList.toggle('is-on', Boolean(this.runMode));
+      }
     };
     this._syncSettingsUI();
 
@@ -1146,6 +1313,55 @@ class CorporateClimbGame {
       });
     }
 
+    if (btnHaptics) {
+      btnHaptics.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        const on = platform.toggleHaptics();
+        platform.track('setting_changed', { setting: 'haptics', value: on });
+        this._syncSettingsUI();
+        audio.blip();
+        if (on) platform.haptic('light');
+      });
+    }
+
+    if (btnGoal) {
+      btnGoal.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        this.showGoalEnabled = !this.showGoalEnabled;
+        platform.track('setting_changed', { setting: 'show_goal', value: this.showGoalEnabled });
+        try {
+          localStorage.setItem('cc_show_goal', String(this.showGoalEnabled));
+        } catch {}
+        this._syncSettingsUI();
+        audio.blip();
+      });
+    }
+
+    if (btnPush) {
+      platform.onPushStatus(() => this._syncSettingsUI());
+      btnPush.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.blip();
+        if (platform.pushStatus === 'granted') {
+          platform.disablePushNotifications();
+        } else {
+          platform.requestPushNotifications();
+        }
+        this._syncSettingsUI();
+      });
+    }
+
+    const toggleRunMode = (e) => {
+      e.preventDefault();
+      audio.unlock();
+      this.runMode = !this.runMode;
+      platform.track('control_used', { control: 'run_toggle', value: this.runMode, scene: this.scene });
+      this._syncSettingsUI();
+      audio.blip();
+    };
+    if (btnRunPill) btnRunPill.addEventListener('pointerdown', toggleRunMode);
+    if (btnTouchRun) btnTouchRun.addEventListener('pointerdown', toggleRunMode);
+
     this.nameEntryOverlay = document.getElementById('name-entry-overlay');
     this.nameInput = document.getElementById('name-input');
     this.nameConfirmBtn = document.getElementById('name-confirm-btn');
@@ -1164,6 +1380,7 @@ class CorporateClimbGame {
       btnRun.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.runMode = !this.runMode;
+        platform.track('setting_changed', { setting: 'always_run', value: this.runMode });
         this._syncSettingsUI();
         audio.blip();
       });
@@ -1173,6 +1390,7 @@ class CorporateClimbGame {
       btnTap.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.tapToMoveEnabled = !this.tapToMoveEnabled;
+        platform.track('setting_changed', { setting: 'tap_to_move', value: this.tapToMoveEnabled });
         if (!this.tapToMoveEnabled) {
           this.clickTarget = null;
           this.pendingInteract = null;
@@ -1186,6 +1404,7 @@ class CorporateClimbGame {
       btnTouch.addEventListener('pointerdown', (e) => {
         e.preventDefault();
         this.padEnabled = !this.padEnabled;
+        platform.track('setting_changed', { setting: 'touch_pad', value: this.padEnabled });
         this.handleResize();
         this._syncSettingsUI();
         audio.blip();
@@ -1206,6 +1425,7 @@ class CorporateClimbGame {
       if (!saveCodeInput) return;
       audio.unlock();
       const res = this.applySaveCode(saveCodeInput.value);
+      platform.track('save_code_used', { action: 'load', success: Boolean(res.ok), scene: res.scene || '' });
       if (res.ok) {
         audio.itemGet();
         setSaveCodeStatus(`Loaded ${res.scene}!`, true);
@@ -1243,6 +1463,7 @@ class CorporateClimbGame {
           if (navigator.clipboard?.writeText) await navigator.clipboard.writeText(code);
         } catch (_) {}
         audio.confirm();
+        platform.track('save_code_used', { action: 'copy', success: true, scene: this.scene });
         setSaveCodeStatus('Save code copied & placed in box!', true);
       });
     }
@@ -1354,9 +1575,17 @@ class CorporateClimbGame {
     dpadCluster.addEventListener('pointerup', releaseDpad);
     dpadCluster.addEventListener('pointercancel', releaseDpad);
 
-    // Virtual A / B
+    // Virtual A / B / Swap
     const btnA = document.getElementById('touch-a');
     const btnB = document.getElementById('touch-b');
+    this.touchSwapBtn = document.getElementById('touch-swap');
+    if (this.touchSwapBtn) {
+      this.touchSwapBtn.addEventListener('pointerdown', (e) => {
+        e.preventDefault();
+        audio.unlock();
+        if (this.mode === 'OVERWORLD') this.cycleNearbyAction();
+      });
+    }
     btnA.addEventListener('pointerdown', (e) => {
       e.preventDefault();
       audio.unlock();
@@ -1485,9 +1714,9 @@ class CorporateClimbGame {
       const mw = 142;
       const mx = w - mw - this.safe.right;
       const my = Math.max(36, this.safe.top + 28);
-      if (lx >= mx && lx <= mx + mw && ly >= my && ly <= my + 112) {
-        const idx = Math.floor((ly - (my + 8)) / 24);
-        if (idx >= 0 && idx < 4) {
+      if (lx >= mx && lx <= mx + mw && ly >= my && ly <= my + 136) {
+        const idx = Math.floor((ly - (my + 8)) / 20);
+        if (idx >= 0 && idx < 6) {
           this.menu.cursor = idx;
           this.confirmMenu();
         }
@@ -1521,6 +1750,11 @@ class CorporateClimbGame {
     if (code === 'KeyM') {
       audio.toggle();
       if (this._syncSettingsUI) this._syncSettingsUI();
+      return;
+    }
+
+    if (code === 'Tab' && this.mode === 'OVERWORLD') {
+      this.cycleNearbyAction();
       return;
     }
 
@@ -1580,6 +1814,11 @@ class CorporateClimbGame {
     if (this.hasSave && this.titleCursor === 1 && saved && saved.hero) {
       this.applySaveData(saved);
       this.mode = 'OVERWORLD';
+      platform.track('continue_game', {
+        scene: this.scene,
+        rank_level: (this.state.hero?.rankIndex || 0) + 1,
+        xp: this.state.hero?.xp || 0,
+      });
       if (this.scene === 'LOBBY') {
         const name = this.state.hero.name;
         const welcomeText = this.state.flags.brendaDefeated
@@ -1597,6 +1836,7 @@ class CorporateClimbGame {
     this.pendingName = 'Dean';
     if (this.nameInput) this.nameInput.value = 'Dean';
     this.mode = 'NAME_ENTRY';
+    platform.track('new_game_start');
   }
 
   confirmNameEntry() {
@@ -1606,11 +1846,13 @@ class CorporateClimbGame {
     this.state.hero.name = clean || 'Dean';
     this.preambleIndex = 0;
     this.mode = 'PREAMBLE';
+    platform.track('onboarding_step', { step: 'name_confirm' });
   }
 
   advancePreamble() {
     audio.blip();
     this.preambleIndex++;
+    platform.track('onboarding_step', { step: `preamble_${this.preambleIndex}` });
     if (this.preambleIndex >= 3) {
       this.showActCard({
         act: 'ACT I',
@@ -1637,6 +1879,7 @@ class CorporateClimbGame {
 
   dismissActCard() {
     audio.confirm();
+    platform.track('onboarding_step', { step: 'act_card_done', act: this.actCard?.act || 'ACT I' });
     const done = this.actCard?.onDone;
     this.actCard = null;
     if (typeof done === 'function') {
@@ -1673,6 +1916,7 @@ class CorporateClimbGame {
       if (current.choices && current.choices.length > 0) {
         const picked = current.choices[this.dialog.choiceIndex || 0];
         this.mode = 'OVERWORLD';
+        this.interactCooldown = 0.28;
         this.dialog.queue = [];
         this.dialog.choiceBoxes = [];
         if (picked && picked.run) picked.run();
@@ -1686,6 +1930,7 @@ class CorporateClimbGame {
       if (this.dialog.index >= this.dialog.queue.length) {
         const cb = this.dialog.onComplete;
         this.mode = 'OVERWORLD';
+        this.interactCooldown = 0.28;
         this.dialog.queue = [];
         if (cb) cb();
       }
@@ -1715,10 +1960,57 @@ class CorporateClimbGame {
     if (this.mode === 'VICTORY') {
       audio.confirm();
       this.mode = 'OVERWORLD';
+      this.flushAchievementToasts();
+      let pushPrompted = false;
+      try {
+        pushPrompted = localStorage.getItem('cc_push_prompted') === '1';
+      } catch {}
+      const finalBossId = APP_RELEASE_CONFIG.currentFinalBossId || 'chad';
+      if (this.lastDefeatedBossId === finalBossId && platform.isIOS && platform.pushStatus === 'prompt' && !pushPrompted) {
+        this.startDialog([
+          {
+            speaker: 'OMNISYNERGY MEMO',
+            text: 'More floors are on the way! Want a quick notification when new floors launch?',
+            choices: [
+              {
+                label: 'NOTIFY ME',
+                run: () => platform.requestPushNotifications(),
+              },
+              {
+                label: 'NO THANKS',
+                run: () => {
+                  try {
+                    localStorage.setItem('cc_push_prompted', '1');
+                  } catch {}
+                  audio.blip();
+                },
+              },
+            ],
+          },
+        ]);
+      }
     }
   }
 
+  closeTopModal() {
+    for (const id of ['achievements-overlay', 'objectives-overlay', 'charity-overlay', 'whatsnew-overlay', 'settings-overlay']) {
+      const el = document.getElementById(id);
+      if (el && !el.classList.contains('hidden')) {
+        el.classList.add('hidden');
+        if (id === 'settings-overlay') {
+          document.getElementById('btn-settings-pill')?.setAttribute('aria-expanded', 'false');
+        }
+        return true;
+      }
+    }
+    return false;
+  }
+
   pressB() {
+    if (this.closeTopModal()) {
+      audio.blip();
+      return;
+    }
     if (this.mode === 'DIALOG') {
       const current = this.dialog.queue[this.dialog.index];
       if (current?.choices && current.choices.length > 0 && this.dialog.charCount >= current.text.length) {
@@ -1783,12 +2075,13 @@ class CorporateClimbGame {
   // OVERWORLD INTERACTIONS & SITTING
   // ==========================================================================
 
-  getNearbyAction() {
+  getNearbyActions() {
     const hero = this.state.hero;
+    const actions = [];
 
     // 1. Closest NPC within interaction radius
     let closestNpc = null;
-    let bestDist = 1.5;
+    let bestDist = 1.75;
     for (const npc of this.getActiveNpcs()) {
       if (npc.id === 'brenda' && this.state.flags.brendaDefeated) continue;
       const d = Math.hypot(hero.gx - npc.gx, hero.gy - npc.gy);
@@ -1798,26 +2091,28 @@ class CorporateClimbGame {
       }
     }
     if (closestNpc) {
-      return {
-        hint: `[A] ${closestNpc.name.toUpperCase()}`,
+      const label = closestNpc.name.toUpperCase();
+      actions.push({
+        id: `npc:${closestNpc.id}`,
+        label,
+        hint: `[A] ${label}`,
         run: () => this.interactWithNpc(closestNpc),
-      };
+      });
     }
 
     if (this.scene === 'ORIENTATION') {
-      if (hero.gx <= 1.2 && hero.gy >= 2.5 && hero.gy <= 4.5) {
-        return { hint: '[A] ELEVATOR', run: () => this.openElevatorMenu() };
-      }
       if (!this.state.flags.brendaDefeated && hero.gx >= 1.8 && hero.gx <= 5.8 && hero.gy <= 5.2) {
-        return { hint: '[A] START ORIENTATION', run: () => this.interactWithNpc(this.state.brendaNpc) };
+        actions.push({
+          id: 'orient:brenda',
+          label: 'START ORIENTATION',
+          hint: '[A] START ORIENTATION',
+          run: () => this.interactWithNpc(this.state.brendaNpc),
+        });
       }
     }
 
     const f3Room = this.getF3Room();
     if (f3Room && this.scene !== 'LOBBY') {
-      if (this.scene === 'F3_BREAKROOM' && hero.gx <= 1.4 && hero.gy >= 1.9 && hero.gy <= 3.9) {
-        return { hint: '[A] ELEVATOR', run: () => this.openElevatorMenu() };
-      }
       let bestDoor = null;
       let bestDoorDist = Infinity;
       for (const door of f3Room.doors || []) {
@@ -1842,13 +2137,15 @@ class CorporateClimbGame {
           .replace(/[←→]/g, '')
           .trim()
           .toUpperCase();
-        return {
+        actions.push({
+          id: `door:${bestDoor.targetScene}`,
+          label: roomName,
           hint: `[A] ${roomName}`,
           run: () => {
             audio.confirm();
             this.enterF3Room(bestDoor.targetScene, bestDoor.spawnGx, bestDoor.spawnGy, bestDoor.spawnDir, this.scene);
           },
-        };
+        });
       }
       let bestZone = null;
       let bestDist = Infinity;
@@ -1870,16 +2167,26 @@ class CorporateClimbGame {
         }
       }
       if (bestZone) {
-        const label = (bestZone.speaker || bestZone.label || 'INSPECT').toUpperCase();
-        return { hint: `[A] ${label}`, run: () => this.triggerInteractable(bestZone) };
+        const label =
+          bestZone.type === 'elevator'
+            ? 'ELEVATOR'
+            : (bestZone.speaker || bestZone.label || 'INSPECT').toUpperCase();
+        actions.push({
+          id: `zone:${bestZone.id || label}`,
+          label,
+          hint: `[A] ${label}`,
+          run: () => this.triggerInteractable(bestZone),
+        });
       }
-      return null;
+      return actions;
     }
 
-    // 2. Interactable Zones
+    // 2. Lobby / Default Interactable Zones
     const lobbyInteractables = this.getF3Room()?.interactables?.length
       ? this.getF3Room().interactables
       : INTERACTABLES;
+    let bestLobbyZone = null;
+    let bestLobbyDist = Infinity;
     for (const zone of lobbyInteractables) {
       if (
         hero.gx >= zone.gx - 0.5 &&
@@ -1887,24 +2194,65 @@ class CorporateClimbGame {
         hero.gy >= zone.gy - 0.5 &&
         hero.gy <= zone.gy + zone.gd + 0.5
       ) {
-        let hint = `[A] ${(zone.speaker || 'INSPECT').toUpperCase()}`;
-        if (zone.type === 'elevator') hint = '[A] ELEVATOR';
-        else if (zone.type === 'reception') hint = '[A] CHECK IN';
-        else if (zone.type === 'espresso') hint = '[A] ESPRESSO';
-        else if (zone.type === 'turnstile') hint = this.state.flags.turnstileUnlocked ? '[A] TURNSTILE' : '[A] SWIPE BADGE';
-        return { hint, run: () => this.triggerInteractable(zone) };
+        const cx = Math.max(zone.gx, Math.min(zone.gx + zone.gw, hero.gx));
+        const cy = Math.max(zone.gy, Math.min(zone.gy + zone.gd, hero.gy));
+        const d = Math.hypot(hero.gx - cx, hero.gy - cy);
+        if (d < bestLobbyDist) {
+          bestLobbyDist = d;
+          bestLobbyZone = zone;
+        }
       }
     }
-    return null;
+    if (bestLobbyZone) {
+      let label = (bestLobbyZone.speaker || 'INSPECT').toUpperCase();
+      if (bestLobbyZone.type === 'elevator') label = 'ELEVATOR';
+      else if (bestLobbyZone.type === 'reception') label = this.state.flags.hasBadge ? 'RECEPTION' : 'CHECK IN';
+      else if (bestLobbyZone.type === 'espresso') label = 'ESPRESSO';
+      else if (bestLobbyZone.type === 'turnstile') label = this.state.flags.turnstileUnlocked ? 'TURNSTILE' : 'SWIPE BADGE';
+      actions.push({
+        id: `zone:${bestLobbyZone.id || label}`,
+        label,
+        hint: `[A] ${label}`,
+        run: () => this.triggerInteractable(bestLobbyZone),
+      });
+    }
+    return actions;
+  }
+
+  syncNearbyActions(actions) {
+    const key = actions.map((a) => a.id).join('|');
+    if (key !== this.nearbyActionKey) {
+      this.nearbyActionKey = key;
+      this.nearbyActionOffset = 0;
+    }
+  }
+
+  cycleNearbyAction() {
+    const actions = this.getNearbyActions();
+    if (actions.length < 2) return false;
+    this.syncNearbyActions(actions);
+    this.nearbyActionOffset = (this.nearbyActionOffset + 1) % actions.length;
+    platform.track('control_used', { control: 'swap_action', count: actions.length, scene: this.scene });
+    audio.blip();
+    return true;
+  }
+
+  getNearbyAction() {
+    const actions = this.getNearbyActions();
+    this.syncNearbyActions(actions);
+    if (!actions.length) return null;
+    return actions[this.nearbyActionOffset % actions.length];
   }
 
   tryInteract() {
+    if (this.interactCooldown > 0) return;
     const action = this.getNearbyAction();
     if (action) action.run();
   }
 
   interactWithNpc(npc) {
     audio.confirm();
+    platform.track('npc_talked', { npc_id: npc.id, scene: this.scene });
     // Face each other in screen space
     const { tw, th } = this.getTileSize();
     const hp = isoToScreen(this.state.hero.gx, this.state.hero.gy, tw, th);
@@ -1919,6 +2267,7 @@ class CorporateClimbGame {
 
       case 'maya':
         this.state.flags.talkedMaya = true;
+        this.awardObjectXp('npc_maya', 4);
         this.startDialog([
           { speaker: 'MAYA', text: 'Hey! Day 1? Rule #1 at OmniSynergy: never admit you don\'t know what "synergy" means.' },
           { speaker: 'MAYA', text: 'If HR Brenda corners you by the elevator, hit her with a "PER MY LAST EMAIL". Works every time.' },
@@ -1929,6 +2278,7 @@ class CorporateClimbGame {
         if (!this.state.flags.talkedSam) {
           this.state.flags.talkedSam = true;
           this.state.bag.stress_ball = (this.state.bag.stress_ball || 0) + 1;
+          this.awardObjectXp('npc_sam', 4);
           this.startDialog(
             [
               { speaker: 'SAM', text: 'I\'ve been in this waiting lounge since Q2. Take this—you\'ll need it more than me.' },
@@ -1949,6 +2299,7 @@ class CorporateClimbGame {
 
       case 'pat':
         this.state.flags.talkedPat = true;
+        this.awardObjectXp('npc_pat', 4);
         this.startDialog([
           {
           speaker: 'PAT',
@@ -1968,6 +2319,8 @@ class CorporateClimbGame {
         if (!this.state.flags.ninaSeltzer) {
           this.state.flags.ninaSeltzer = true;
           this.state.bag.free_seltzer = (this.state.bag.free_seltzer || 0) + 1;
+          this.awardObjectXp('npc_nina', 5);
+          platform.track('milestone_reached', { milestone: 'nina_seltzer', scene: this.scene });
           this.startDialog(
             [
               { speaker: 'NINA', text: 'Hold on, you look parched! Here—grab a FREE SELTZER (+16 Sanity) from the stash.' },
@@ -2018,6 +2371,9 @@ class CorporateClimbGame {
         break;
 
       case 'mort':
+        this.state.flags.talkedMort = true;
+        this.awardObjectXp('npc_mort', 4);
+        this.saveProgress();
         this.startDialog([
           { speaker: 'MORT (MAILROOM)', text: 'Forty years in this building and that copier still screams "PC LOAD LETTER" at me.' },
           { speaker: 'MORT (MAILROOM)', text: 'Keep an eye on Toby in the maze—he\'s holding an extra Stress Ball if you beat his pitch.' },
@@ -2026,6 +2382,7 @@ class CorporateClimbGame {
 
       case 'chloe':
         this.state.flags.talkedChloe = true;
+        this.awardObjectXp('npc_chloe', 5);
         this.saveProgress();
         this.startDialog([
           { speaker: 'CHLOE (UX)', text: 'I asked users to rate our onboarding 1 to 5. Half of them thought it was a phishing test and the other half cried.' },
@@ -2035,6 +2392,7 @@ class CorporateClimbGame {
         break;
 
       case 'kenji':
+        this.awardObjectXp('npc_kenji', 4);
         this.startDialog([
           { speaker: 'KENJI (INTERN)', text: 'I\'ve had four green energy drinks since 8 AM and I can hear the Wi-Fi packets!' },
           { speaker: 'KENJI (INTERN)', text: 'Pro tip: POLICY (Handbook Sec. 4B) cuts Chad\'s big AGILE PIVOT hit by 35%!' },
@@ -2084,6 +2442,85 @@ class CorporateClimbGame {
     }
   }
 
+  awardXp(amount) {
+    const hero = this.state.hero;
+    if (!hero || amount <= 0) return;
+    const nextRank = PROMOTION_RANKS[hero.rankIndex + 1];
+    if (!nextRank) {
+      hero.xp += amount;
+      return;
+    }
+    if (hero.xp >= nextRank.xpNeeded) {
+      const prevExcess = hero.xpExcess || 0;
+      const newExcess = prevExcess + amount;
+      hero.xpExcess = newExcess;
+      hero.floorBonusAtk =
+        Math.max(2, hero.floorBonusAtk || 0) +
+        (Math.floor(newExcess / 15) - Math.floor(prevExcess / 15));
+      return;
+    }
+    const newXp = hero.xp + amount;
+    if (newXp >= nextRank.xpNeeded) {
+      const overflow = newXp - nextRank.xpNeeded;
+      hero.xp = nextRank.xpNeeded;
+      hero.xpExcess = (hero.xpExcess || 0) + overflow;
+      hero.floorBonusAtk = Math.max(hero.floorBonusAtk || 0, 2) + Math.floor(hero.xpExcess / 15);
+      platform.track('xp_cap_reached', {
+        rank_level: (hero.rankIndex || 0) + 1,
+        next_rank_level: nextRank.level,
+        floor_bonus_atk: hero.floorBonusAtk,
+        scene: this.scene,
+      });
+    } else {
+      hero.xp = newXp;
+    }
+  }
+
+  getObjectXpValue(zone) {
+    if (!zone || !zone.id) return 2;
+    if (zone.id === 'lobby_success_poster' || zone.id === 'lobby_chart_poster') return 5;
+    const highInsightIds = new Set([
+      'sprint_board',
+      'wall_desk_inspect',
+      'mailroom_shredder',
+      'printer_inspect',
+      'coffee_table_magazines',
+      'water_cooler',
+    ]);
+    if (highInsightIds.has(zone.id)) return 4;
+    const mediumInsightIds = new Set([
+      'warroom_fiddle_plant',
+      'bullpen_fiddle_plant',
+      'bullpen_copier',
+      'breakroom_vending',
+      'mailroom_poster',
+      'bullpen_poster',
+      'warroom_poster',
+      'bullpen_sw_corner_desk',
+    ]);
+    if (mediumInsightIds.has(zone.id)) return 3;
+    const lowFlavorIds = new Set([
+      'breakroom_fern',
+      'breakroom_table',
+      'warroom_palm',
+      'bullpen_south_fern',
+    ]);
+    if (lowFlavorIds.has(zone.id)) return 1;
+    return 2;
+  }
+
+  awardObjectXp(zoneId, amount = 2) {
+    if (!zoneId) return false;
+    if (!this.state.flags.inspectedObjects) this.state.flags.inspectedObjects = {};
+    if (this.state.flags.inspectedObjects[zoneId]) return false;
+    this.state.flags.inspectedObjects[zoneId] = true;
+    this.awardXp(amount);
+    this.checkAchievements();
+    this.saveProgress();
+    platform.track('object_inspected', { zone_id: zoneId, scene: this.scene, xp: amount });
+    return true;
+  }
+
   triggerInteractable(zone) {
     audio.confirm();
     if (zone.type === 'reception') {
@@ -2099,6 +2536,7 @@ class CorporateClimbGame {
         ]);
       } else if (!this.state.flags.turnstileUnlocked) {
         this.state.flags.turnstileUnlocked = true;
+        platform.track('milestone_reached', { milestone: 'turnstile_unlocked', scene: this.scene });
         this.turnstileSwipeSide = this.state.hero.gy >= 2.2 ? 'front' : 'back';
         audio.unlockGate();
         platform.saveGame(this.state);
@@ -2115,12 +2553,12 @@ class CorporateClimbGame {
     } else if (zone.id === 'server_rack_inspect') {
       this.handleServerRackInspect(zone);
     } else if (zone.type === 'inspect') {
-      this.startDialog(
-        zone.lines.map((t) => ({
-          speaker: zone.speaker,
-          text: t.replaceAll('{HERO}', this.state.hero.name),
-        }))
-      );
+      this.awardObjectXp(zone.id, this.getObjectXpValue(zone));
+      const lines = zone.lines.map((t) => ({
+        speaker: zone.speaker,
+        text: t.replaceAll('{HERO}', this.state.hero.name),
+      }));
+      this.startDialog(lines);
     }
   }
 
@@ -2145,6 +2583,8 @@ class CorporateClimbGame {
               label: 'UNPLUG CABLE',
               run: () => {
                 this.state.flags.unpluggedServer = true;
+                this.awardObjectXp('server_rack_unplug', 10);
+                platform.track('milestone_reached', { milestone: 'server_unplugged', scene: this.scene });
                 audio.cancel();
                 const gary = (this.state.f3Npcs?.F3_BULLPEN || []).find((n) => n.id === 'gary');
                 if (gary) {
@@ -2196,6 +2636,8 @@ class CorporateClimbGame {
               run: () => {
                 this.state.flags.breakroomTrashBall = true;
                 this.state.bag.stress_ball = (this.state.bag.stress_ball || 0) + 1;
+                this.awardObjectXp('breakroom_trash_ball', 6);
+                platform.track('milestone_reached', { milestone: 'stress_ball_trash', scene: this.scene });
                 audio.itemGet();
                 this.saveProgress();
                 this.startDialog([
@@ -2227,6 +2669,8 @@ class CorporateClimbGame {
     if (!this.state.flags.hasBadge) {
       this.state.flags.hasBadge = true;
       this.state.bag.access_badge = 1;
+      this.awardObjectXp('clara_checkin', 4);
+      platform.track('milestone_reached', { milestone: 'badge_acquired', scene: this.scene });
       audio.itemGet();
       this.startDialog(
         [
@@ -2292,6 +2736,7 @@ class CorporateClimbGame {
 
   openMenu() {
     audio.confirm();
+    platform.track('menu_opened', { submode: 'MAIN', scene: this.scene });
     this.mode = 'MENU';
     this.menu.submode = 'MAIN';
     this.menu.cursor = 0;
@@ -2331,10 +2776,10 @@ class CorporateClimbGame {
     if (this.mode === 'MENU') {
       if (this.menu.submode === 'MAIN') {
         if (dir === 'up') {
-          this.menu.cursor = (this.menu.cursor + 3) % 4;
+          this.menu.cursor = (this.menu.cursor + 5) % 6;
           audio.blip();
         } else if (dir === 'down') {
-          this.menu.cursor = (this.menu.cursor + 1) % 4;
+          this.menu.cursor = (this.menu.cursor + 1) % 6;
           audio.blip();
         }
       } else if (this.menu.submode === 'BAG') {
@@ -2447,18 +2892,29 @@ class CorporateClimbGame {
   confirmMenu() {
     if (this.menu.submode === 'MAIN') {
       audio.confirm();
-      if (this.menu.cursor === 0) this.menu.submode = 'IDCARD';
-      else if (this.menu.cursor === 1) {
+      if (this.menu.cursor === 0) {
+        this.menu.submode = 'IDCARD';
+        platform.track('menu_opened', { submode: 'IDCARD', scene: this.scene });
+      } else if (this.menu.cursor === 1) {
         this.menu.submode = 'BAG';
+        platform.track('menu_opened', { submode: 'BAG', scene: this.scene });
         this.menu.bagCursor = 0;
         this.menu.bagNotice = null;
       } else if (this.menu.cursor === 2) {
+        this.closeMenu();
+        this.openObjectivesModal();
+      } else if (this.menu.cursor === 3) {
+        this.closeMenu();
+        this.openAchievementsModal();
+      } else if (this.menu.cursor === 4) {
         this.saveProgress();
         audio.itemGet();
+        platform.haptic('light');
         this.closeMenu();
         this.startDialog([{ speaker: 'SYSTEM', text: `Progress saved to ${platform.platformName} storage! Copy or enter Save Codes anytime in SETTINGS.` }]);
-      } else if (this.menu.cursor === 3) {
+      } else if (this.menu.cursor === 5) {
         this.menu.submode = 'CONTROLS';
+        platform.track('menu_opened', { submode: 'CONTROLS', scene: this.scene });
       }
     } else if (this.menu.submode === 'BAG') {
       if (this.menu.bagQtyPrompt) {
@@ -2487,7 +2943,9 @@ class CorporateClimbGame {
         return;
       }
       this.state.bag[item.id]--;
+      const hpBefore = this.state.hero.hp;
       this.state.hero.hp = Math.min(this.state.hero.maxHp, this.state.hero.hp + item.heal);
+      platform.track('item_economy', { action: 'used', item_id: item.id, in_battle: false, hp_before: hpBefore, hp_after: this.state.hero.hp });
       audio.heal();
       this.menu.bagNotice = null;
       this.menu.bagCursor = 0;
@@ -2501,21 +2959,37 @@ class CorporateClimbGame {
   // TURN-BASED BATTLE VS HR BRENDA
   // ==========================================================================
 
+  getRankAttackBonus() {
+    const rankIdx = this.state.hero?.rankIndex || 0;
+    return rankIdx * 2 + (this.state.hero?.floorBonusAtk || 0);
+  }
+
   getMovePreviewMessage(move) {
     if (!move) return '';
+    const effPower = move.power + this.getRankAttackBonus();
     const acc = Math.round((move.accuracy ?? 1) * 100);
     if (move.effect === 'drain' && move.heal) {
-      return `${move.name}: -${move.power} Composure · Restores +${move.heal} Sanity · ${acc}% ACC`;
+      return `${move.name}: -${effPower} Composure · Restores +${move.heal} Sanity · ${acc}% ACC`;
     }
     if (move.effect === 'debuff_def') {
-      return `${move.name}: -${move.power} Composure · Lowers enemy defense (+25% dmg) · ${acc}% ACC`;
+      return `${move.name}: -${effPower} Composure · Lowers enemy defense (+25% dmg) · ${acc}% ACC`;
     }
-    return `${move.name}: -${move.power} Composure · ${acc}% ACC`;
+    return `${move.name}: -${effPower} Composure · ${acc}% ACC`;
   }
 
   startBattle(enemy = this.pendingBossEnemy || ENEMY_BRENDA) {
     this.pendingBossEnemy = null;
     this.mode = 'BATTLE';
+    const bag = this.state.bag || {};
+    const suppliesCount = (bag.stress_ball || 0) + (bag.mini_espresso || 0) + (bag.free_seltzer || 0);
+    platform.track('battle_started', {
+      enemy_id: enemy.id,
+      hero_hp: this.state.hero.hp,
+      hero_max_hp: this.state.hero.maxHp,
+      rank_level: (this.state.hero.rankIndex || 0) + 1,
+      floor_bonus_atk: this.state.hero.floorBonusAtk || 0,
+      supplies_count: suppliesCount,
+    });
     const garyRattled = enemy.id === 'gary' && this.state.flags.unpluggedServer;
     const initialHp = garyRattled ? Math.max(1, enemy.maxHp - 18) : enemy.maxHp;
     const introQuote =
@@ -2583,6 +3057,11 @@ class CorporateClimbGame {
       const pol = b.enemy?.policyAction;
       this.state.hero.hp = Math.min(this.state.hero.maxHp, this.state.hero.hp + 6);
       b.playerDefMult = 0.65;
+      platform.track('battle_policy_used', {
+        enemy_id: b.enemy?.id || 'unknown',
+        policy_label: pol?.buttonLabel || 'POLICY',
+        hero_hp: this.state.hero.hp,
+      });
       audio.heal();
       b.phase = 'PLAYER_EXEC';
       b.timer = 1.25;
@@ -2648,7 +3127,9 @@ class CorporateClimbGame {
         return;
       }
       this.state.bag[item.id]--;
+      const hpBefore = this.state.hero.hp;
       this.state.hero.hp = Math.min(this.state.hero.maxHp, this.state.hero.hp + item.heal);
+      platform.track('item_economy', { action: 'used', item_id: item.id, in_battle: true, hp_before: hpBefore, hp_after: this.state.hero.hp });
       audio.heal();
       b.phase = 'PLAYER_EXEC';
       b.timer = 1.15;
@@ -2677,6 +3158,12 @@ class CorporateClimbGame {
 
     if (b.phase === 'FLEE_MSG') {
       audio.confirm();
+      platform.track('battle_end', {
+        enemy_id: b.enemy?.id || 'unknown',
+        result: 'escape',
+        hp_left: this.state.hero.hp,
+        rank_level: (this.state.hero.rankIndex || 0) + 1,
+      });
       this.battle = null;
       this.mode = 'OVERWORLD';
       return;
@@ -2689,6 +3176,12 @@ class CorporateClimbGame {
 
     if (b.phase === 'LOSE_MSG') {
       audio.confirm();
+      platform.track('battle_end', {
+        enemy_id: b.enemy?.id || 'unknown',
+        result: 'lose',
+        hp_left: 0,
+        rank_level: (this.state.hero.rankIndex || 0) + 1,
+      });
       // Respawn at lobby with full Sanity HP to try again
       this.scene = 'LOBBY';
       this.state.hero.hp = this.state.hero.maxHp;
@@ -2710,15 +3203,18 @@ class CorporateClimbGame {
 
     if (Math.random() > move.accuracy) {
       const enemyName = b.enemy?.name || 'HR Brenda';
+      platform.track('battle_move_used', { enemy_id: b.enemy?.id || 'unknown', move_name: move.name, missed: true, damage: 0 });
       b.message = `${this.state.hero.name} tried ${move.name}... but ${enemyName} muted the call!`;
       return;
     }
 
-    const dmg = Math.round((move.power + Math.floor(Math.random() * 4)) * b.enemyDefMult);
+    const dmg = Math.round((move.power + this.getRankAttackBonus() + Math.floor(Math.random() * 4)) * b.enemyDefMult);
+    platform.track('battle_move_used', { enemy_id: b.enemy?.id || 'unknown', move_name: move.name, missed: false, damage: dmg });
     b.enemyHp = Math.max(0, b.enemyHp - dmg);
     b.shakeTarget = 'enemy';
     b.shakeTime = 0.35;
     audio.hit();
+    platform.haptic('medium');
 
     if (move.effect === 'debuff_def') {
       b.enemyDefMult = Math.min(1.5, b.enemyDefMult + 0.25);
@@ -2765,6 +3261,7 @@ class CorporateClimbGame {
     b.shakeTarget = 'player';
     b.shakeTime = 0.35;
     audio.enemyHit();
+    platform.haptic('heavy');
     b.message = `${move.quip} (-${dmg} Sanity)`;
   }
 
@@ -2782,24 +3279,48 @@ class CorporateClimbGame {
     }
     this.lastDefeatedBossId = enemy.id;
     this.lastDefeatedBossXp = enemy.xpReward;
-    this.state.hero.xp += enemy.xpReward;
 
     // Check Promotion (only upon clearing a floor boss)
     const prevRankIndex = this.state.hero.rankIndex;
     if (enemy.promotesFloor) {
-      if (
-        this.state.hero.rankIndex + 1 < PROMOTION_RANKS.length &&
-        this.state.hero.xp >= PROMOTION_RANKS[this.state.hero.rankIndex + 1].xpNeeded
-      ) {
+      const nextRank = PROMOTION_RANKS[this.state.hero.rankIndex + 1];
+      if (nextRank && this.state.hero.xp + enemy.xpReward >= nextRank.xpNeeded) {
         this.state.hero.rankIndex++;
         this.state.hero.maxHp += 10;
         this.state.hero.hp = this.state.hero.maxHp;
+        this.state.hero.xp = PROMOTION_RANKS[this.state.hero.rankIndex].xpNeeded;
+        this.state.hero.floorBonusAtk = 0;
+        this.state.hero.xpExcess = 0;
+      } else {
+        this.awardXp(enemy.xpReward);
       }
+    } else {
+      this.awardXp(enemy.xpReward);
     }
     this.lastBattlePromoted = this.state.hero.rankIndex > prevRankIndex;
+    platform.track('battle_end', {
+      enemy_id: enemy.id,
+      result: 'win',
+      hp_left: this.state.hero.hp,
+      floor_bonus_atk: this.state.hero.floorBonusAtk || 0,
+      promoted: this.lastBattlePromoted,
+      rank_level: (this.state.hero.rankIndex || 0) + 1,
+    });
+    if (enemy.promotesFloor) {
+      platform.track('floor_cleared', {
+        enemy_id: enemy.id,
+        promoted: this.lastBattlePromoted,
+        new_rank_level: (this.state.hero.rankIndex || 0) + 1,
+      });
+    }
 
+    this.checkAchievements();
     this.saveProgress();
     platform.submitScore(this.state.hero.xp * 10, this.state.hero.rankIndex + 1);
+    if (this.lastBattlePromoted) platform.haptic('success');
+    if (enemy.id === 'chad') {
+      setTimeout(() => platform.requestReview('chad'), 900);
+    }
 
     this.battle = null;
     this.mode = 'VICTORY';
@@ -2822,6 +3343,13 @@ class CorporateClimbGame {
   }
 
   update(dt) {
+    if (this.interactCooldown > 0) {
+      this.interactCooldown = Math.max(0, this.interactCooldown - dt);
+    }
+    if (this.cornerSlideTimer > 0) {
+      this.cornerSlideTimer = Math.max(0, this.cornerSlideTimer - dt);
+      if (this.cornerSlideTimer === 0) this.cornerSlideDir = 0;
+    }
     if (this.mode === 'DIALOG') {
       const current = this.dialog.queue[this.dialog.index];
       if (current && this.dialog.charCount < current.text.length) {
@@ -2868,6 +3396,7 @@ class CorporateClimbGame {
 
     if (svx !== 0 || svy !== 0) {
       this.clickTarget = null;
+      this.clickPath = null;
       this.pendingInteract = null;
       const len = Math.hypot(svx, svy);
       svx /= len;
@@ -2875,6 +3404,30 @@ class CorporateClimbGame {
       // Convert screen velocity to 2:1 isometric grid velocity
       dgx = svx * 0.5 + svy;
       dgy = svy - svx * 0.5;
+    } else if (this.clickPath && this.clickPath.length > 0) {
+      const wp = this.clickPath[0];
+      const gxDiff = wp.gx - hero.gx;
+      const gyDiff = wp.gy - hero.gy;
+      const dist = Math.hypot(gxDiff, gyDiff);
+      const isLast = this.clickPath.length === 1;
+      const reach = isLast ? 0.18 : 0.28;
+      if (dist < reach) {
+        this.clickPath.shift();
+        if (this.clickPath.length === 0) {
+          this.clickPath = null;
+          this.clickTarget = null;
+          if (this.pendingInteract) {
+            const p = this.pendingInteract;
+            this.pendingInteract = null;
+            if (p.kind === 'npc') this.interactWithNpc(p.target);
+          }
+        }
+      } else {
+        dgx = gxDiff / dist;
+        dgy = gyDiff / dist;
+        svx = (dgx - dgy) * 16;
+        svy = (dgx + dgy) * 8;
+      }
     } else if (this.clickTarget) {
       const gxDiff = this.clickTarget.gx - hero.gx;
       const gyDiff = this.clickTarget.gy - hero.gy;
@@ -2889,7 +3442,6 @@ class CorporateClimbGame {
       } else {
         dgx = gxDiff / dist;
         dgy = gyDiff / dist;
-        // Convert grid velocity back to screen velocity for facing direction
         svx = (dgx - dgy) * 16;
         svy = (dgx + dgy) * 8;
       }
@@ -2905,23 +3457,87 @@ class CorporateClimbGame {
         this.keys.has('ShiftLeft') ||
         this.keys.has('ShiftRight') ||
         this.dpadSprint;
-      const speed = wantsRun ? 5.2 : 3.2; // grid tiles/sec
+      const speed = wantsRun ? 5.6 : 3.2; // grid tiles/sec
       hero.dir = vectorToDir8(svx, svy, hero.dir);
       hero.isMoving = true;
       hero.isRunning = wantsRun;
       hero.walkTick += dt * (wantsRun ? 14 : 11);
 
+      const prevGx = hero.gx;
+      const prevGy = hero.gy;
       const nextGx = hero.gx + dgx * speed * dt;
       if (!this.collides(nextGx, hero.gy)) {
         hero.gx = nextGx;
-      } else {
-        this.nudgeBlockingNpcs(nextGx, hero.gy, dgx, dgy, dt);
       }
       const nextGy = hero.gy + dgy * speed * dt;
       if (!this.collides(hero.gx, nextGy)) {
         hero.gy = nextGy;
-      } else {
-        this.nudgeBlockingNpcs(hero.gx, nextGy, dgx, dgy, dt);
+      }
+
+      // Smart Corner-Glide: probe left/right up to 1.7 tiles to steer smoothly around desks & pods
+      const movedDist = Math.hypot(hero.gx - prevGx, hero.gy - prevGy);
+      if (movedDist < speed * dt * 0.3) {
+        const len = Math.hypot(dgx, dgy) || 1;
+        const ux = dgx / len;
+        const uy = dgy / len;
+        const probes = [0.22, 0.45, 0.72, 1.0, 1.35, 1.7];
+        const evalSide = (sx, sy) => {
+          if (this.collides(hero.gx + sx * 0.16, hero.gy + sy * 0.16)) return Infinity;
+          for (const dist of probes) {
+            const px = hero.gx + sx * dist;
+            const py = hero.gy + sy * dist;
+            if (this.collides(px, py)) return Infinity;
+            if (!this.collides(px + ux * 0.32, py + uy * 0.32)) {
+              return dist;
+            }
+          }
+          return Infinity;
+        };
+        const leftScore = evalSide(-uy, ux) - (this.cornerSlideDir === -1 && this.cornerSlideTimer > 0 ? 0.25 : 0);
+        const rightScore = evalSide(uy, -ux) - (this.cornerSlideDir === 1 && this.cornerSlideTimer > 0 ? 0.25 : 0);
+        let chosenSide = 0;
+        if (Number.isFinite(leftScore) || Number.isFinite(rightScore)) {
+          chosenSide = leftScore <= rightScore ? -1 : 1;
+        }
+        if (chosenSide !== 0) {
+          const sx = chosenSide === -1 ? -uy : uy;
+          const sy = chosenSide === -1 ? ux : -ux;
+          const slideStep = speed * 0.85 * dt;
+          const sgx = hero.gx + sx * slideStep;
+          const sgy = hero.gy + sy * slideStep;
+          if (!this.collides(sgx, sgy)) {
+            hero.gx = sgx;
+            hero.gy = sgy;
+          } else {
+            if (!this.collides(sgx, hero.gy)) hero.gx = sgx;
+            if (!this.collides(hero.gx, sgy)) hero.gy = sgy;
+          }
+          this.cornerSlideDir = chosenSide;
+          this.cornerSlideTimer = 0.28;
+        }
+      }
+
+      if (this.clickPath) {
+        const actualMoved = Math.hypot(hero.gx - prevGx, hero.gy - prevGy);
+        if (actualMoved < 0.0005) {
+          this.clickStuckTimer = (this.clickStuckTimer || 0) + dt;
+          if (this.clickStuckTimer > 0.18) {
+            const now = performance.now();
+            if (now - (this.lastStallTrackAt || 0) > 10000) {
+              this.lastStallTrackAt = now;
+              platform.track('tap_move_stalled', {
+                scene: this.scene,
+                gx: Math.round(hero.gx * 2) / 2,
+                gy: Math.round(hero.gy * 2) / 2,
+              });
+            }
+            this.clickPath = null;
+            this.clickTarget = null;
+            this.clickStuckTimer = 0;
+          }
+        } else {
+          this.clickStuckTimer = 0;
+        }
       }
 
       if (this.scene === 'LOBBY' && this.state.flags.turnstileUnlocked) {
@@ -2993,9 +3609,9 @@ class CorporateClimbGame {
     const f3 = this.getF3Room();
     const minGx = f3?.minGx ?? 0;
     const minGy = f3?.minGy ?? 0;
-    const maxGx = f3?.cols ?? 12;
-    const maxGy = f3?.rows ?? 12;
-    const cell = 0.35;
+    const maxGx = f3?.cols ?? (this.scene === 'ORIENTATION' ? 8 : ISO_COLS);
+    const maxGy = f3?.rows ?? (this.scene === 'ORIENTATION' ? 7 : ISO_ROWS);
+    const cell = 0.25;
     const cols = Math.ceil((maxGx - minGx) / cell) + 1;
     const rows = Math.ceil((maxGy - minGy) / cell) + 1;
     const toCell = (gx, gy) => [
@@ -3034,6 +3650,8 @@ class CorporateClimbGame {
     ];
 
     let found = false;
+    let bestPartialIdx = startIdx;
+    let bestPartialDist = Math.hypot(gx - sx, gy - sy);
     while (open.length > 0) {
       let bestI = 0;
       for (let i = 1; i < open.length; i++) {
@@ -3049,6 +3667,11 @@ class CorporateClimbGame {
 
       const cx = cur.idx % cols;
       const cy = Math.floor(cur.idx / cols);
+      const dGoal = Math.hypot(gx - cx, gy - cy);
+      if (dGoal < bestPartialDist) {
+        bestPartialDist = dGoal;
+        bestPartialIdx = cur.idx;
+      }
       for (const [dx, dy, cost] of dirs) {
         const nx = cx + dx;
         const ny = cy + dy;
@@ -3075,16 +3698,17 @@ class CorporateClimbGame {
       }
     }
 
-    if (!found) return [{ gx: goalGx, gy: goalGy }];
+    const endIdx = found ? goalIdx : bestPartialIdx;
+    if (endIdx === startIdx) return [];
 
     const rawPts = [];
-    let cur = goalIdx;
+    let cur = endIdx;
     while (cur !== -1 && cur !== startIdx) {
       rawPts.push(toWorld(cur % cols, Math.floor(cur / cols)));
       cur = parent[cur];
     }
     rawPts.reverse();
-    if (rawPts.length > 0) rawPts[rawPts.length - 1] = { gx: goalGx, gy: goalGy };
+    if (found && rawPts.length > 0) rawPts[rawPts.length - 1] = { gx: goalGx, gy: goalGy };
 
     // String-pull / line-of-sight smoothing for natural diagonal movement
     const hasLOS = (a, b) => {
@@ -3188,6 +3812,12 @@ class CorporateClimbGame {
         continue;
       }
       if (npc.id === 'brenda' && this.state.flags.brendaDefeated) continue;
+      if (Math.hypot(npc.gx - hero.gx, npc.gy - hero.gy) < 1.85) {
+        npc.roamTarget = null;
+        npc.isMoving = false;
+        npc.walkTick = 0;
+        continue;
+      }
 
       if (npc.roamTarget) {
         const dgx = npc.roamTarget.gx - npc.gx;
@@ -3262,21 +3892,11 @@ class CorporateClimbGame {
 
     ui.fillStyle = '#94a3b8';
     ui.font = '7px "SF Mono", "Menlo", "Consolas", monospace';
-    ui.fillText(
-      platform.isTouch
-        ? 'TAP BOX TO TYPE EMPLOYEE NAME (MAX 12)'
-        : 'CLICK BOX TO TYPE EMPLOYEE NAME (MAX 12)',
-      w / 2,
-      by + 95
-    );
+    ui.fillText('TAP OR CLICK BOX TO TYPE NAME (MAX 12)', w / 2, by + 95);
 
     ui.fillStyle = '#64748b';
     ui.font = 'bold 7px "SF Mono", "Menlo", "Consolas", monospace';
-    ui.fillText(
-      platform.isTouch ? 'TAP CONFIRM TO CONTINUE' : 'PRESS ENTER OR CLICK CONFIRM',
-      w / 2,
-      by + 158
-    );
+    ui.fillText('TAP CONFIRM OR PRESS ENTER', w / 2, by + 158);
   }
 
   renderPreambleScreen(ctx, ui) {
@@ -3325,11 +3945,7 @@ class CorporateClimbGame {
     ui.textAlign = 'center';
     ui.fillStyle = '#94a3b8';
     ui.font = 'bold 8px "SF Mono", "Menlo", "Consolas", monospace';
-    ui.fillText(
-      platform.isTouch ? 'TAP TO CONTINUE' : 'PRESS SPACE / ENTER OR CLICK',
-      w / 2,
-      by + 114
-    );
+    ui.fillText('TAP OR PRESS ENTER TO CONTINUE', w / 2, by + 114);
   }
 
   renderActCardScreen(ctx, ui) {
@@ -3374,11 +3990,7 @@ class CorporateClimbGame {
     ui.textAlign = 'center';
     ui.fillStyle = '#e6b84c';
     ui.font = 'bold 8px "SF Mono", "Menlo", "Consolas", monospace';
-    ui.fillText(
-      platform.isTouch ? 'TAP TO BEGIN' : 'PRESS SPACE / ENTER OR CLICK',
-      w / 2,
-      by + 114
-    );
+    ui.fillText('TAP OR PRESS ENTER TO BEGIN', w / 2, by + 114);
   }
 
   collides(gx, gy, ignoreNpcId = null) {
@@ -3387,14 +3999,9 @@ class CorporateClimbGame {
       const cols = f3Room?.cols ?? 8;
       const rows = f3Room?.rows ?? 7;
       if (gx < 0.45 || gx > cols - 0.45 || gy < 0.45 || gy > rows - 0.45) return true;
-      const r = 0.28;
+      const r = ignoreNpcId ? 0.24 : 0.2;
       for (const c of f3Room?.colliders || ORIENTATION_COLLIDERS) {
         if (gx + r > c.gx && gx - r < c.gx + c.gw && gy + r > c.gy && gy - r < c.gy + c.gd) {
-          return true;
-        }
-      }
-      if (!this.state.flags.brendaDefeated && ignoreNpcId !== 'brenda') {
-        if (Math.hypot(gx - this.state.brendaNpc.gx, gy - this.state.brendaNpc.gy) < 0.65) {
           return true;
         }
       }
@@ -3407,19 +4014,13 @@ class CorporateClimbGame {
       const maxX = (f3Room?.cols ?? 12) - 0.15;
       const maxY = Math.min(11.85, (f3Room?.rows ?? 12) - 0.15);
       if (gx < minX || gx > maxX || gy < minY || gy > maxY) return true;
-      const r = 0.28;
+      const r = ignoreNpcId ? 0.24 : 0.2;
       const baseColliders = f3Room?.colliders || LOBBY_COLLIDERS;
       const activeColliders = this.state.flags.turnstileUnlocked
         ? baseColliders
         : [...baseColliders, ...TURNSTILE_GATE_COLLIDERS];
       for (const c of activeColliders) {
         if (gx + r > c.gx && gx - r < c.gx + c.gw && gy + r > c.gy && gy - r < c.gy + c.gd) {
-          return true;
-        }
-      }
-      for (const npc of this.state.npcs || []) {
-        if (!npc.solid || npc.id === ignoreNpcId) continue;
-        if (Math.hypot(gx - npc.gx, gy - npc.gy) < 0.5) {
           return true;
         }
       }
@@ -3434,15 +4035,9 @@ class CorporateClimbGame {
       );
       const pad = inDoor ? 0.1 : 0.45;
       if (gx < roomMinGx + pad || gx > f3Room.cols - pad || gy < roomMinGy + pad || gy > f3Room.rows - pad) return true;
-      const r = 0.28;
+      const r = ignoreNpcId ? 0.24 : 0.2;
       for (const c of f3Room.colliders) {
         if (gx + r > c.gx && gx - r < c.gx + c.gw && gy + r > c.gy && gy - r < c.gy + c.gd) {
-          return true;
-        }
-      }
-      for (const npc of this.state.f3Npcs[this.scene] || []) {
-        if (!npc.solid || npc.id === ignoreNpcId) continue;
-        if (Math.hypot(gx - npc.gx, gy - npc.gy) < 0.5) {
           return true;
         }
       }
@@ -3454,7 +4049,7 @@ class CorporateClimbGame {
       return true;
     }
 
-    const r = 0.28; // hero foot radius in grid units
+    const r = ignoreNpcId ? 0.24 : 0.2; // hero foot radius in grid units
     const activeColliders = this.state.flags.turnstileUnlocked
       ? LOBBY_COLLIDERS
       : [...LOBBY_COLLIDERS, ...TURNSTILE_GATE_COLLIDERS];
@@ -3466,14 +4061,6 @@ class CorporateClimbGame {
         gy + r > c.gy &&
         gy - r < c.gy + c.gd
       ) {
-        return true;
-      }
-    }
-
-    for (const npc of this.state.npcs) {
-      if (!npc.solid || npc.id === ignoreNpcId) continue;
-      if (npc.id === 'brenda' && this.state.flags.brendaDefeated) continue;
-      if (Math.hypot(gx - npc.gx, gy - npc.gy) < 0.45) {
         return true;
       }
     }
@@ -3532,6 +4119,11 @@ class CorporateClimbGame {
           : 'lobby';
     audio.playTrack(desiredTrack);
 
+    const btnRunPill = document.getElementById('btn-run-pill');
+    if (btnRunPill) {
+      const showTopRun = this.mode === 'OVERWORLD' && !this.padEnabled;
+      btnRunPill.classList.toggle('hidden', !showTopRun);
+    }
     const btnMenu = document.getElementById('btn-menu-pill');
     if (btnMenu) {
       const canMenu = this.mode === 'OVERWORLD' || this.mode === 'MENU';
@@ -4017,38 +4609,142 @@ class CorporateClimbGame {
 
     ctx.restore();
 
-    // Floating interaction prompt above hero when near something (crisp UI layer)
+    // Floating interaction prompt(s) above hero when near NPC/object (crisp UI layer)
+    this.nearbyPromptRect = null;
+    this.nearbyActionRects = [];
+    this.nearbySwapRect = null;
+    let swapBtnLabel = '';
     if (this.mode === 'OVERWORLD') {
-      const hint = this.getNearbyHint();
-      if (hint) {
+      const actions = this.getNearbyActions();
+      this.syncNearbyActions(actions);
+      if (actions.length > 0) {
+        const idx = this.nearbyActionOffset % actions.length;
+        const primary = actions[idx];
+        const secondary = actions.length > 1 ? actions[(idx + 1) % actions.length] : null;
         const hx = Math.round((hp.x - cam.x) * zoom);
         const hy = Math.round((hp.y - hz - cam.y) * zoom);
-        ui.fillStyle = 'rgba(20, 27, 38, 0.88)';
-        const tw = hint.length * 4.8 + 12;
         const promptOff = 60 * charScale * zoom;
-        ui.fillRect(Math.round(hx - tw / 2), Math.round(hy - promptOff), tw, 12);
-        ui.fillStyle = '#e6b84c';
+
+        // Primary [A] pill (bottom of stack, closest to hero)
+        const pLabel = primary.hint;
         ui.font = 'bold 7px "SF Mono", "Menlo", "Consolas", monospace';
+        const pW = Math.max(46, Math.ceil(ui.measureText(pLabel).width) + 14);
+        const pX = Math.max(4, Math.min(this.logicalWidth - pW - 4, Math.round(hx - pW / 2)));
+        const pY = Math.max(this.safe.top + (secondary ? 18 : 2), Math.round(hy - promptOff));
+        ui.fillStyle = 'rgba(20, 27, 38, 0.94)';
+        ui.fillRect(pX, pY, pW, 13);
+        ui.strokeStyle = 'rgba(230, 184, 76, 0.8)';
+        ui.lineWidth = 1;
+        ui.strokeRect(pX + 0.5, pY + 0.5, pW - 1, 12);
+        ui.fillStyle = '#e6b84c';
         ui.textAlign = 'center';
-        ui.fillText(hint, hx, Math.round(hy - promptOff + 8.5));
+        ui.fillText(pLabel, pX + pW / 2, pY + 9);
+        this.nearbyActionRects.push({ x: pX - 4, y: pY - 3, w: pW + 8, h: 19, run: primary.run });
+        this.nearbyPromptRect = this.nearbyActionRects[0];
+
+        // Secondary action pill directly above + separate large [⇄] / [⇄ 1/N] swap button
+        if (secondary) {
+          const sLabel = secondary.label;
+          ui.font = 'bold 6.5px "SF Mono", "Menlo", "Consolas", monospace';
+          const swapLabel = actions.length > 2 ? `⇄ ${idx + 1}/${actions.length}` : '⇄';
+          swapBtnLabel = swapLabel;
+          const sTextW = Math.max(36, Math.ceil(ui.measureText(sLabel).width) + 12);
+          ui.font = actions.length > 2
+            ? 'bold 7.5px "SF Mono", "Menlo", "Consolas", monospace'
+            : 'bold 9.5px "SF Mono", "Menlo", "Consolas", monospace';
+          const swapW = Math.max(28, Math.ceil(ui.measureText(swapLabel).width) + 14);
+          const swapH = 17;
+          const swapGap = 6;
+          const totalW = sTextW + swapGap + swapW;
+          const sX = Math.max(4, Math.min(this.logicalWidth - totalW - 4, Math.round(hx - totalW / 2)));
+          const sY = Math.max(this.safe.top + 4, pY - 19);
+          // Secondary label pill
+          ui.font = 'bold 6.5px "SF Mono", "Menlo", "Consolas", monospace';
+          ui.fillStyle = 'rgba(20, 27, 38, 0.88)';
+          ui.fillRect(sX, sY + 2, sTextW, 13);
+          ui.strokeStyle = 'rgba(148, 163, 184, 0.6)';
+          ui.strokeRect(sX + 0.5, sY + 2.5, sTextW - 1, 12);
+          ui.fillStyle = '#cbd5e1';
+          ui.textAlign = 'center';
+          ui.fillText(sLabel, sX + sTextW / 2, sY + 11);
+          // Separate large [⇄] swap button
+          const swX = sX + sTextW + swapGap;
+          ui.fillStyle = 'rgba(15, 36, 40, 0.95)';
+          ui.fillRect(swX, sY, swapW, swapH);
+          ui.strokeStyle = 'rgba(45, 212, 191, 0.9)';
+          ui.strokeRect(swX + 0.5, sY + 0.5, swapW - 1, swapH - 1);
+          ui.fillStyle = '#2dd4bf';
+          ui.font = actions.length > 2
+            ? 'bold 7.5px "SF Mono", "Menlo", "Consolas", monospace'
+            : 'bold 9.5px "SF Mono", "Menlo", "Consolas", monospace';
+          ui.fillText(swapLabel, swX + swapW / 2, sY + 12);
+          this.nearbyActionRects.push({ x: sX - 3, y: sY - 2, w: sTextW + 1, h: 19, run: secondary.run });
+          this.nearbySwapRect = { x: swX - 4, y: sY - 6, w: swapW + 10, h: swapH + 12 };
+        }
+      }
+    }
+    if (this.touchSwapBtn) {
+      const showSwap = this.mode === 'OVERWORLD' && Boolean(swapBtnLabel);
+      this.touchSwapBtn.classList.toggle('hidden', !showSwap);
+      if (showSwap && this.touchSwapBtn.textContent !== swapBtnLabel) {
+        this.touchSwapBtn.textContent = swapBtnLabel;
       }
     }
 
-    // Compact Overworld Top-Left Status Pill (positioned cleanly below top-right Settings/Menu row)
+    // Compact Overworld Top-Left Status Pill (tucked cleanly at top-left so playfield stays open)
     if (this.mode === 'OVERWORLD') {
-      const rank = PROMOTION_RANKS[this.state.hero.rankIndex];
+      const rankIdx = this.state.hero.rankIndex;
+      const rank = PROMOTION_RANKS[rankIdx];
+      const nextRank = PROMOTION_RANKS[rankIdx + 1];
       const sx = this.safe.left;
-      const sy = this.safe.top + 18;
-      drawCorporatePanel(ui, sx, sy, 158, 32, 'slate');
+      const sy = this.safe.top + 2;
+      drawCorporatePanel(ui, sx, sy, 196, 38, 'slate');
       ui.fillStyle = '#eef3fb';
       ui.font = 'bold 7px "SF Mono", "Menlo", "Consolas", monospace';
       ui.textAlign = 'left';
-      ui.fillText(`${this.state.hero.name.toUpperCase()} · ${rank.title.toUpperCase()}`, sx + 7, sy + 11);
+      ui.fillText(`${this.state.hero.name.toUpperCase()} · ${rank.title.toUpperCase()} (T${rank.level})`, sx + 7, sy + 10);
       ui.fillStyle = '#94a3b8';
-      ui.fillText('SANITY', sx + 7, sy + 21);
-      drawStatusMeter(ui, sx + 38, sy + 16, 68, hero.hp, hero.maxHp);
+      ui.fillText('SANITY', sx + 7, sy + 20);
+      drawStatusMeter(ui, sx + 38, sy + 15, 68, hero.hp, hero.maxHp);
       ui.fillStyle = '#cbd5e1';
-      ui.fillText(`${hero.hp}/${hero.maxHp}`, sx + 110, sy + 21);
+      ui.fillText(`${hero.hp}/${hero.maxHp}`, sx + 110, sy + 20);
+
+      // Compact XP bar showing current tier (left), bar, next tier & XP count (right)
+      ui.fillStyle = '#94a3b8';
+      ui.fillText(`T${rank.level}`, sx + 7, sy + 32);
+      if (nextRank) {
+        const tierMin = rank.xpNeeded || 0;
+        const tierSpan = Math.max(1, nextRank.xpNeeded - tierMin);
+        const xpInto = Math.max(0, Math.min(tierSpan, hero.xp - tierMin));
+        const isXpCapped = hero.xp >= nextRank.xpNeeded;
+        const floorAtk = hero.floorBonusAtk || 0;
+        drawStatusMeter(ui, sx + 38, sy + 27, 68, xpInto, tierSpan, '#e6b84c');
+        ui.fillStyle = isXpCapped ? '#2dd4bf' : '#e6b84c';
+        ui.fillText(
+          isXpCapped ? `T${nextRank.level} · MAX (+${floorAtk} ATK)` : `T${nextRank.level} · ${hero.xp}/${nextRank.xpNeeded}`,
+          sx + 110,
+          sy + 32
+        );
+      } else {
+        drawStatusMeter(ui, sx + 38, sy + 27, 68, 1, 1, '#e6b84c');
+        ui.fillStyle = '#e6b84c';
+        ui.fillText(`MAX · ${hero.xp} XP`, sx + 110, sy + 32);
+      }
+
+      if (this.showGoalEnabled) {
+        // Compact tappable Objective pill right below Status Card
+        const obj = this.getObjectiveData();
+        const oy = sy + 41;
+        const ow = Math.min(182, this.logicalWidth - sx - 12);
+        drawCorporatePanel(ui, sx, oy, ow, 16, 'slate');
+        ui.fillStyle = '#e6b84c';
+        ui.font = 'bold 6.5px "SF Mono", "Menlo", "Consolas", monospace';
+        ui.textAlign = 'left';
+        ui.fillText(obj.shortLine, sx + 7, oy + 10.5);
+        ui.fillStyle = '#2dd4bf';
+        ui.textAlign = 'right';
+        ui.fillText('[?]', sx + ow - 6, oy + 10.5);
+      }
     }
   }
 
@@ -4166,23 +4862,26 @@ class CorporateClimbGame {
       const mw = 142;
       const mx = w - mw - this.safe.right;
       const my = Math.max(36, this.safe.top + 28);
-      drawCorporatePanel(ctx, mx, my, mw, 112, 'slate');
-      const items = ['BADGE & RANK', 'SUPPLIES', 'CLOCK SAVE', 'CONTROLS'];
-      ctx.font = 'bold 9px "SF Mono", "Menlo", "Consolas", monospace';
+      drawCorporatePanel(ctx, mx, my, mw, 136, 'slate');
+      const items = ['BADGE & RANK', 'SUPPLIES', 'OBJECTIVES', 'ACHIEVEMENTS', 'CLOCK SAVE', 'CONTROLS'];
+      ctx.font = 'bold 8.5px "SF Mono", "Menlo", "Consolas", monospace';
       ctx.textAlign = 'left';
       items.forEach((label, i) => {
-        const iy = my + 24 + i * 24;
+        const iy = my + 21 + i * 20;
         ctx.fillStyle = i === this.menu.cursor ? '#e6b84c' : '#e2e8f0';
-        ctx.fillText(label, mx + 26, iy);
+        ctx.fillText(label, mx + 24, iy);
         if (i === this.menu.cursor) {
-          drawMenuCursor(ctx, mx + 14, iy - 7, this.timeMs);
+          drawMenuCursor(ctx, mx + 12, iy - 7, this.timeMs);
         }
       });
     } else if (this.menu.submode === 'IDCARD') {
-      const rank = PROMOTION_RANKS[this.state.hero.rankIndex];
+      const rankIdx = this.state.hero.rankIndex;
+      const rank = PROMOTION_RANKS[rankIdx];
+      const nextRank = PROMOTION_RANKS[rankIdx + 1];
+      const atkBonus = this.getRankAttackBonus();
       const bw = Math.min(264, w - 20);
       const bx = Math.round((w - bw) / 2);
-      drawCorporatePanel(ctx, bx, 32, bw, 136, 'slate');
+      drawCorporatePanel(ctx, bx, 32, bw, 162, 'slate');
       ctx.fillStyle = '#e6b84c';
       ctx.textAlign = 'left';
       ctx.font = 'bold 9px "SF Mono", "Menlo", "Consolas", monospace';
@@ -4190,10 +4889,30 @@ class CorporateClimbGame {
       ctx.fillStyle = '#f1f5f9';
       ctx.font = '8px "SF Mono", "Menlo", "Consolas", monospace';
       ctx.fillText(`NAME:   ${this.state.hero.name.toUpperCase()}`, bx + 12, 70);
-      ctx.fillText(`RANK:   ${rank.title.toUpperCase()} (TIER ${rank.level})`, bx + 12, 84);
-      ctx.fillText(`COMP:   ${rank.salary}`, bx + 12, 98);
-      ctx.fillText(`SANITY: ${this.state.hero.hp} / ${this.state.hero.maxHp}`, bx + 12, 112);
-      ctx.fillText(`XP:     ${this.state.hero.xp}`, bx + 12, 126);
+      ctx.fillText(`RANK:   ${rank.title.toUpperCase()} (T${rank.level})`, bx + 12, 84);
+      ctx.fillStyle = '#2dd4bf';
+      ctx.fillText(`NEXT:   ${nextRank ? `${nextRank.title.toUpperCase()} (T${nextRank.level})` : 'MAX RANK'}`, bx + 12, 98);
+      ctx.fillStyle = '#f1f5f9';
+      ctx.fillText(`COMP:   ${rank.salary}`, bx + 12, 112);
+      ctx.fillText(`SANITY: ${this.state.hero.hp} / ${this.state.hero.maxHp}   ATK: +${atkBonus}`, bx + 12, 126);
+      if (nextRank) {
+        const tierMin = rank.xpNeeded || 0;
+        const tierSpan = Math.max(1, nextRank.xpNeeded - tierMin);
+        const xpInto = Math.max(0, Math.min(tierSpan, this.state.hero.xp - tierMin));
+        const isXpCapped = this.state.hero.xp >= nextRank.xpNeeded;
+        const floorAtk = this.state.hero.floorBonusAtk || 0;
+        ctx.fillText(`XP:     T${rank.level}`, bx + 12, 140);
+        drawStatusMeter(ctx, bx + 68, 134, bw - 178, xpInto, tierSpan, '#e6b84c');
+        ctx.fillStyle = isXpCapped ? '#2dd4bf' : '#e6b84c';
+        ctx.fillText(
+          isXpCapped ? `T${nextRank.level} (MAX · +${floorAtk} ATK)` : `T${nextRank.level} (${this.state.hero.xp}/${nextRank.xpNeeded})`,
+          bx + bw - 104,
+          140
+        );
+        ctx.fillStyle = '#f1f5f9';
+      } else {
+        ctx.fillText(`XP:     T${rank.level} · ${this.state.hero.xp} (MAX)`, bx + 12, 140);
+      }
       ctx.fillText(
         `BADGE:  ${
           this.state.flags.hasBadge
@@ -4203,10 +4922,10 @@ class CorporateClimbGame {
             : 'NOT ISSUED'
         }`,
         bx + 12,
-        140
+        156
       );
       ctx.fillStyle = '#94a3b8';
-      ctx.fillText('[B] BACK', bx + bw - 56, 156);
+      ctx.fillText('[B] BACK', bx + bw - 56, 180);
     } else if (this.menu.submode === 'BAG') {
       const bw = Math.min(268, w - 20);
       const bx = Math.round((w - bw) / 2);
@@ -4298,7 +5017,7 @@ class CorporateClimbGame {
         ctx.font = '7px "SF Mono", "Menlo", "Consolas", monospace';
         this.drawWrappedText(
           ctx,
-          'Note: Tap to move is off by default on phones. Turn on in SETTINGS.',
+          'Note: Tap to move is off. Turn on in SETTINGS.',
           bx + 12,
           platform.isTouch ? 136 : 150,
           bw - 24,
@@ -4441,6 +5160,87 @@ class CorporateClimbGame {
     ui.font = 'bold 7px "SF Mono", "Menlo", "Consolas", monospace';
     ui.fillText(`${b.enemyHp}/${b.enemyMaxHp}`, rx + cardW - 42, sT + 23);
 
+    // Status Effect Micro-Pills below Hero & Enemy cards (supports stacking & wrapping)
+    const drawStatusPills = (pills, anchorX, startY, maxW, alignRight) => {
+      if (!pills.length) return;
+      ui.font = 'bold 6px "SF Mono", "Menlo", "Consolas", monospace';
+      const ph = 11;
+      const gapX = 4;
+      const gapY = 3;
+      const rows = [];
+      let curRow = [];
+      let curW = 0;
+      for (const p of pills) {
+        const pw = Math.ceil(ui.measureText(p.label).width) + 9;
+        if (curRow.length > 0 && curW + gapX + pw > maxW) {
+          rows.push({ items: curRow, w: curW });
+          curRow = [{ ...p, pw }];
+          curW = pw;
+        } else {
+          curRow.push({ ...p, pw });
+          curW = curRow.length === 1 ? pw : curW + gapX + pw;
+        }
+      }
+      if (curRow.length) rows.push({ items: curRow, w: curW });
+
+      rows.forEach((row, rIdx) => {
+        let px = alignRight ? anchorX + maxW - row.w : anchorX;
+        const py = startY + rIdx * (ph + gapY);
+        for (const p of row.items) {
+          ui.fillStyle = p.bg;
+          ui.fillRect(Math.round(px), Math.round(py), p.pw, ph);
+          ui.strokeStyle = p.border;
+          ui.lineWidth = 1;
+          ui.strokeRect(Math.round(px) + 0.5, Math.round(py) + 0.5, p.pw - 1, ph - 1);
+          ui.fillStyle = p.text;
+          ui.textAlign = 'center';
+          ui.fillText(p.label, Math.round(px + p.pw / 2), Math.round(py + 8));
+          px += p.pw + gapX;
+        }
+      });
+    };
+
+    const heroPills = [];
+    if ((b.playerDefMult || 1) < 1) {
+      const pct = Math.round((1 - b.playerDefMult) * 100);
+      heroPills.push({
+        label: `GUARD -${pct}% (1T)`,
+        bg: 'rgba(19, 54, 56, 0.9)',
+        border: '#2dd4bf',
+        text: '#5eead4',
+      });
+    }
+    if ((this.state.hero.floorBonusAtk || 0) > 0) {
+      heroPills.push({
+        label: `ATK +${this.state.hero.floorBonusAtk}`,
+        bg: 'rgba(56, 44, 16, 0.9)',
+        border: '#e6b84c',
+        text: '#fde68a',
+      });
+    }
+    drawStatusPills(heroPills, sL, sT + 41, cardW, false);
+
+    const enemyPills = [];
+    if ((b.enemyDefMult || 1) > 1) {
+      const pct = Math.round((b.enemyDefMult - 1) * 100);
+      const arrows = pct >= 50 ? '▼▼' : '▼';
+      enemyPills.push({
+        label: `${arrows} DEF -${pct}%`,
+        bg: 'rgba(68, 22, 26, 0.92)',
+        border: '#f87171',
+        text: '#fca5a5',
+      });
+    }
+    if (enemy.id === 'gary' && this.state.flags.unpluggedServer) {
+      enemyPills.push({
+        label: 'RATTLED',
+        bg: 'rgba(48, 24, 68, 0.92)',
+        border: '#c084fc',
+        text: '#e9d5ff',
+      });
+    }
+    drawStatusPills(enemyPills, rx, sT + 41, cardW, true);
+
     // 4. Bottom Corporate Command Dock
     const dock = this.getBottomDockBounds();
     const dockLeft = dock.left;
@@ -4465,9 +5265,9 @@ class CorporateClimbGame {
         ui.fillStyle = selected ? '#141b24' : '#e2e8f0';
         ui.font = 'bold 7px "SF Mono", "Menlo", "Consolas", monospace';
         ui.textAlign = 'center';
-        ui.fillText(label, bx + Math.round(btnW / 2), dockY + 26);
+        ui.fillText(label, bx + Math.round(btnW / 2), dockY + 28);
         if (selected) {
-          drawMenuCursor(ui, bx + 5, dockY + 20, this.timeMs);
+          drawMenuCursor(ui, bx + Math.round(btnW / 2) - 3, dockY + 10, this.timeMs);
         }
       });
     } else if (b.phase === 'FIGHT_MENU') {
@@ -4486,8 +5286,7 @@ class CorporateClimbGame {
         ui.fillText(m.name, mx + 14, my + 13);
         ui.textAlign = 'right';
         ui.fillStyle = selected ? '#2c7a7b' : '#94a3b8';
-        const tag = m.effect === 'drain' && m.heal ? `${m.pp}/${m.ppMax} · +${m.heal} SAN` : `${m.pp}/${m.ppMax} · IMP ${m.power}`;
-        ui.fillText(tag, mx + cardColW - 8, my + 13);
+        ui.fillText(`${m.pp}/${m.ppMax}`, mx + cardColW - 8, my + 13);
         if (selected) {
           drawMenuCursor(ui, mx + 5, my + 8, this.timeMs);
         }
@@ -4653,7 +5452,7 @@ class CorporateClimbGame {
       ctx.font = '8px "SF Mono", "Menlo", "Consolas", monospace';
       ctx.fillText(`Comp: ${rank.salary}  |  +${this.lastDefeatedBossXp || 0} XP`, w / 2, 96);
     }
-    ctx.fillText(`Total XP: ${this.state.hero.xp}  |  Max Sanity: ${this.state.hero.maxHp}`, w / 2, 112);
+    ctx.fillText(`Total XP: ${this.state.hero.xp}  |  Max Sanity: ${this.state.hero.maxHp}  |  ATK +${this.getRankAttackBonus()}`, w / 2, 112);
     const subText =
       bossId === 'chad'
         ? 'Floor 4 coming soon.'
@@ -4691,6 +5490,213 @@ class CorporateClimbGame {
     document.getElementById('charity-overlay')?.classList.remove('hidden');
   }
 
+  getObjectiveData() {
+    const f = this.state.flags || {};
+    let shortLine = 'GOAL: Explore OmniSynergy HQ';
+    let detail = 'Explore the floor and talk to coworkers.';
+    const steps = [];
+
+    if (!f.visitedFloor3) {
+      if (!f.hasBadge) {
+        shortLine = 'GOAL: Check in at Reception';
+        detail = 'Walk up to the 1F Reception Desk to check in for Day 1.';
+        steps.push({ label: 'Check in at 1F Reception Desk', done: false, active: true });
+        return { shortLine, detail, steps };
+      }
+      steps.push({ label: 'Checked in at 1F Reception', done: true, active: false });
+
+      if (!f.brendaDefeated) {
+        if (this.scene === 'ORIENTATION') {
+          shortLine = 'GOAL: Complete HR Orientation';
+          detail = 'Speak with HR Brenda in the Orientation Suite.';
+        } else {
+          shortLine = 'GOAL: Head to Orientation (2F)';
+          detail = 'Swipe your Access Badge at the Turnstile and take the Elevator to 2F.';
+        }
+        steps.push({ label: 'Complete HR Orientation (2F)', done: false, active: true });
+        return { shortLine, detail, steps };
+      }
+
+      steps.push({ label: 'Passed HR Orientation (2F)', done: true, active: false });
+      shortLine = 'GOAL: Take Elevator to 3F';
+      detail = 'Use the Elevator to head up to Floor 3.';
+      steps.push({ label: 'Take Elevator to Floor 3', done: false, active: true });
+      return { shortLine, detail, steps };
+    }
+
+    if (!f.chadDefeated) {
+      // Collapse Floors 1-2 into one summary line while progressing through Floor 3
+      steps.push({ label: 'Floors 1–2 Cleared (Lobby & Orientation)', done: true, active: false });
+
+      if (!f.garyDefeated) {
+        shortLine = 'GOAL: Find IT Gary on 3F';
+        detail = 'Explore Floor 3 and find IT Gary in the Cubicle Bullpen.';
+        steps.push({ label: 'Find IT Gary in 3F Bullpen', done: false, active: true });
+        if (f.talkedChloe && !f.unpluggedServer) {
+          steps.push({ label: "Optional: Check Prod Server Rack (Chloe's tip)", done: false, active: false });
+        } else if (f.unpluggedServer) {
+          steps.push({ label: 'Rattled IT Gary at Prod Server Rack', done: true, active: false });
+        }
+        if (f.talkedMort && !f.tobyDefeated) {
+          steps.push({ label: "Optional: Find Toby in Bullpen maze (Mort's tip)", done: false, active: false });
+        } else if (f.tobyDefeated) {
+          steps.push({ label: 'Deflected Growth Toby (3F Bullpen)', done: true, active: false });
+        }
+        return { shortLine, detail, steps };
+      }
+
+      steps.push({ label: 'Cleared IT Gary (3F Bullpen)', done: true, active: false });
+      if (f.tobyDefeated) {
+        steps.push({ label: 'Deflected Growth Toby (3F Bullpen)', done: true, active: false });
+      } else if (f.talkedMort) {
+        steps.push({ label: "Optional: Find Toby in Bullpen maze (Mort's tip)", done: false, active: false });
+      }
+
+      shortLine = 'GOAL: Meet Manager Chad (3F)';
+      detail = 'Enter the 3F Sprint War Room and face Manager Chad.';
+      steps.push({ label: 'Face Manager Chad in War Room (3F)', done: false, active: true });
+      return { shortLine, detail, steps };
+    }
+
+    // Collapse Act I (Floors 1-3) once Chad is cleared so future floors stay uncluttered
+    steps.push({ label: 'Act I Cleared: Floors 1–3 (Junior Associate)', done: true, active: false });
+    if (f.talkedMort && !f.tobyDefeated) {
+      steps.push({ label: "Optional: Find Toby in 3F Bullpen maze (Mort's tip)", done: false, active: false });
+    }
+    shortLine = 'GOAL: 3F Complete! Explore HQ';
+    detail = 'You cleared Floors 1–3 and earned Junior Associate! Floor 4 is coming soon.';
+    return { shortLine, detail, steps };
+  }
+
+  checkAchievements() {
+    const f = this.state?.flags || {};
+    const h = this.state?.hero || {};
+    if (!f.achievements) f.achievements = {};
+    const checks = [
+      ['badge_checked_in', Boolean(f.hasBadge)],
+      ['day1_survivor', Boolean(f.brendaDefeated)],
+      ['overachiever', (h.floorBonusAtk || 0) >= 2],
+      ['dumpster_diver', Boolean(f.breakroomTrashBall)],
+      ['prod_saboteur', Boolean(f.unpluggedServer)],
+      ['ticket_closed', Boolean(f.garyDefeated)],
+      ['inbox_zero', Boolean(f.tobyDefeated)],
+      ['junior_associate', Boolean(f.chadDefeated)],
+    ];
+    for (const [id, ok] of checks) {
+      if (ok && !f.achievements[id]) {
+        f.achievements[id] = true;
+        const ach = ACHIEVEMENTS.find((a) => a.id === id);
+        if (ach) {
+          this.showAchievementToast(ach.title);
+          platform.reportAchievement(ach.gkId);
+          platform.haptic('success');
+          platform.track('achievement_unlocked', { id: ach.id, title: ach.title, scene: this.scene });
+        }
+      }
+    }
+  }
+
+  showAchievementToast(title) {
+    if (!this._pendingAchievementToasts) this._pendingAchievementToasts = [];
+    if (this.mode === 'VICTORY' || this.mode === 'BATTLE' || this._achToastActive) {
+      this._pendingAchievementToasts.push(title);
+      return;
+    }
+    const toast = document.getElementById('achievement-toast');
+    const titleEl = document.getElementById('achievement-toast-title');
+    if (!toast || !titleEl) return;
+    this._achToastActive = true;
+    titleEl.textContent = title;
+    toast.classList.remove('hidden');
+    clearTimeout(this._achToastTimer);
+    this._achToastTimer = setTimeout(() => {
+      toast.classList.add('hidden');
+      this._achToastActive = false;
+      this.flushAchievementToasts();
+    }, 3400);
+  }
+
+  flushAchievementToasts() {
+    if (this._achToastActive || this.mode === 'VICTORY' || this.mode === 'BATTLE') return;
+    if (!this._pendingAchievementToasts?.length) return;
+    const nextTitle = this._pendingAchievementToasts.shift();
+    if (nextTitle) this.showAchievementToast(nextTitle);
+  }
+
+  openAchievementsModal() {
+    audio.confirm();
+    this.checkAchievements();
+    const overlay = document.getElementById('achievements-overlay');
+    const summaryEl = document.getElementById('achievements-summary');
+    const listEl = document.getElementById('achievements-list');
+    const closeBtn = document.getElementById('btn-achievements-close');
+    if (!overlay || !summaryEl || !listEl) return;
+
+    const unlockedMap = this.state?.flags?.achievements || {};
+    const count = ACHIEVEMENTS.filter((a) => unlockedMap[a.id]).length;
+    summaryEl.textContent = `UNLOCKED: ${count} / ${ACHIEVEMENTS.length}`;
+    listEl.innerHTML = '';
+    for (const a of ACHIEVEMENTS) {
+      const done = Boolean(unlockedMap[a.id]);
+      const row = document.createElement('div');
+      row.className = `achievement-item${done ? ' is-unlocked' : ''}`;
+      const t = document.createElement('div');
+      t.className = 'achievement-item-title';
+      t.textContent = `${done ? '★ ' : '○ '}${a.title}`;
+      const d = document.createElement('div');
+      d.className = 'achievement-item-desc';
+      d.textContent = a.desc;
+      row.appendChild(t);
+      row.appendChild(d);
+      listEl.appendChild(row);
+    }
+
+    const close = () => {
+      audio.blip();
+      overlay.classList.add('hidden');
+    };
+    if (closeBtn) closeBtn.onclick = close;
+    overlay.onclick = (e) => {
+      if (e.target === overlay) close();
+    };
+    overlay.classList.remove('hidden');
+  }
+
+  openObjectivesModal() {
+    audio.confirm();
+    const obj = this.getObjectiveData();
+    platform.track('objectives_opened', { scene: this.scene, current_goal: obj.shortLine });
+    const overlay = document.getElementById('objectives-overlay');
+    const descEl = document.getElementById('objectives-current-desc');
+    const listEl = document.getElementById('objectives-checklist');
+    const closeBtn = document.getElementById('btn-objectives-close');
+    if (!overlay || !descEl || !listEl) return;
+
+    descEl.textContent = obj.detail;
+    listEl.innerHTML = '';
+    for (const s of obj.steps) {
+      const row = document.createElement('div');
+      row.className = `objective-item${s.done ? ' is-done' : s.active ? ' is-active' : ''}`;
+      const prefix = s.done ? '✓' : s.active ? '▸' : '○';
+      row.textContent = `${prefix} ${s.label}`;
+      listEl.appendChild(row);
+    }
+
+    if (closeBtn) {
+      closeBtn.onclick = () => {
+        audio.blip();
+        overlay.classList.add('hidden');
+      };
+    }
+    overlay.onclick = (e) => {
+      if (e.target === overlay) {
+        audio.blip();
+        overlay.classList.add('hidden');
+      }
+    };
+    overlay.classList.remove('hidden');
+  }
+
   compareVersions(a, b) {
     const pa = String(a || '0').split('.').map((n) => parseInt(n, 10) || 0);
     const pb = String(b || '0').split('.').map((n) => parseInt(n, 10) || 0);
@@ -4705,6 +5711,7 @@ class CorporateClimbGame {
 
   openWhatsNewModal(title, message, appStoreUrl = '') {
     audio.confirm();
+    platform.track('whatsnew_opened', { title: String(title || '').slice(0, 80), has_cta: Boolean(appStoreUrl) });
     const overlay = document.getElementById('whatsnew-overlay');
     const titleEl = document.getElementById('whatsnew-title');
     const descEl = document.getElementById('whatsnew-desc');
@@ -4719,6 +5726,7 @@ class CorporateClimbGame {
         actionBtn.classList.remove('hidden');
         actionBtn.onclick = () => {
           audio.confirm();
+          platform.track('whatsnew_cta_tapped', { title: String(title || '').slice(0, 80) });
           window.open(appStoreUrl, '_blank', 'noopener,noreferrer');
         };
       } else {

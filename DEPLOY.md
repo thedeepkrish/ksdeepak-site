@@ -1,6 +1,6 @@
 # Deploying `ksdeepak.com` for Free (GitHub Pages)
 
-This folder is a self-contained static website for **ksdeepak.com**, with **Corporate Climb: Dreg to CEO** hosted at `/game/`.
+This folder is a self-contained static website for **ksdeepak.com**, with **Corporate Climb: Dreg to CEO** hosted at `/corporate-climb/`.
 
 ## 1. Create a GitHub Repository & Push
 
@@ -12,7 +12,7 @@ This folder is a self-contained static website for **ksdeepak.com**, with **Corp
 cd ksdeepak-site
 git init
 git add .
-git commit -m "Initial ksdeepak.com website with Corporate Climb at /game/"
+git commit -m "Initial ksdeepak.com website with Corporate Climb at /corporate-climb/"
 git branch -M main
 git remote add origin https://github.com/thedeepkrish/ksdeepak-site.git
 git push -u origin main
@@ -49,4 +49,4 @@ Whenever you update `www/` in the `Dreg to CEO` repo, run:
 ./ksdeepak-site/sync-game.sh
 ```
 
-Then commit and push `ksdeepak-site/` to update `https://ksdeepak.com/game/`.
+Then commit and push `ksdeepak-site/` to update `https://ksdeepak.com/corporate-climb/`.

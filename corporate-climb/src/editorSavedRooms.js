@@ -1,5 +1,5 @@
 // Persisted room & visual overrides written by editor.html "Override Game Files".
-export const EDITOR_OVERRIDES_VERSION = 92;
+export const EDITOR_OVERRIDES_VERSION = 101;
 export const EDITOR_SAVED_OVERRIDES = {
   "F3_BULLPEN": {
     "minGx": 0,
@@ -1725,7 +1725,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.05,
           "gy0": 4.35,
-          "gx1": 0.95,
+          "gx1": 0.65,
           "gy1": 5.25
         }
       },
@@ -1750,7 +1750,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 4.75,
           "gy0": 2.55,
           "gx1": 5.25,
-          "gy1": 3.1
+          "gy1": 2.85
         }
       },
       {
@@ -1786,7 +1786,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 5.9,
           "gy0": 2.05,
           "gx1": 6.1,
-          "gy1": 3.25
+          "gy1": 2.85
         }
       },
       {
@@ -1894,7 +1894,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 7,
           "gy0": 5.35,
           "gx1": 7.7,
-          "gy1": 6.05
+          "gy1": 5.75
         }
       },
       {
@@ -1989,12 +1989,6 @@ export const EDITOR_SAVED_OVERRIDES = {
         "gy": -0.2,
         "gw": 1.75,
         "gd": 1.1
-      },
-      {
-        "gx": 1.1,
-        "gy": 2.05,
-        "gw": 0.55,
-        "gd": 0.55
       },
       {
         "gx": 3.45,
@@ -2169,10 +2163,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "wall_desk_inspect",
-        "gx": 3.95,
-        "gy": 0.05,
-        "gw": 1.4,
-        "gd": 0.9,
+        "gx": 3.7,
+        "gy": -0.25,
+        "gw": 1.95,
+        "gd": 1.4,
         "type": "inspect",
         "speaker": "HOTDESK WORKSTATION",
         "lines": [
@@ -2194,9 +2188,9 @@ export const EDITOR_SAVED_OVERRIDES = {
       {
         "id": "bullpen_front_pod",
         "gx": 2.8,
-        "gy": 4.3,
-        "gw": 2.4,
-        "gd": 2,
+        "gy": 3.9,
+        "gw": 2.55,
+        "gd": 2.3,
         "type": "inspect",
         "speaker": "CENTER CUBICLE POD",
         "lines": [
@@ -2205,10 +2199,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "bullpen_right_pod",
-        "gx": 4.75,
-        "gy": 2,
-        "gw": 1.5,
-        "gd": 1.25,
+        "gx": 4.3,
+        "gy": 1.3,
+        "gw": 2.15,
+        "gd": 1.95,
         "type": "inspect",
         "speaker": "EAST CUBICLE POD",
         "lines": [
@@ -2231,8 +2225,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "id": "bullpen_west_desk",
         "gx": 0.35,
         "gy": 6.8,
-        "gw": 1.3,
-        "gd": 1.15,
+        "gw": 1.45,
+        "gd": 1.45,
         "type": "inspect",
         "speaker": "WEST WALL HOTDESK",
         "lines": [
@@ -2254,10 +2248,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "bullpen_sw_pod",
-        "gx": 1.6,
-        "gy": 9.75,
-        "gw": 2.1,
-        "gd": 1.75,
+        "gx": 1.05,
+        "gy": 9,
+        "gw": 3,
+        "gd": 2.75,
         "type": "inspect",
         "speaker": "SOUTH-WEST CUBICLE CLUSTER",
         "lines": [
@@ -2266,10 +2260,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "bullpen_east_desk",
-        "gx": 5.6,
-        "gy": 9.4,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 5.2,
+        "gy": 8.75,
+        "gw": 1.3,
+        "gd": 1.9,
         "type": "inspect",
         "speaker": "SOUTH-EAST WORKSTATION",
         "lines": [
@@ -2278,10 +2272,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "bullpen_sw_corner_desk",
-        "gx": 1.55,
-        "gy": 12.95,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 1,
+        "gy": 12.45,
+        "gw": 1.8,
+        "gd": 1.65,
         "type": "inspect",
         "speaker": "CORNER CUBICLE",
         "lines": [
@@ -2290,10 +2284,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "bullpen_south_desk",
-        "gx": 5,
-        "gy": 13,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 4.35,
+        "gy": 12.4,
+        "gw": 1.9,
+        "gd": 1.85,
         "type": "inspect",
         "speaker": "SOUTH BULLPEN DESK",
         "lines": [
@@ -3285,7 +3279,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 1.35,
           "gy0": -0.3,
-          "gx1": 1.65,
+          "gx1": 1.5,
           "gy1": 0.15
         }
       },
@@ -3310,7 +3304,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": -0.1,
           "gy0": -0.15,
           "gx1": 0.9,
-          "gy1": 0.6
+          "gy1": 0.45
         }
       },
       {
@@ -3559,6 +3553,15 @@ export const EDITOR_SAVED_OVERRIDES = {
         "lines": [
           "Every coil is loaded with \"SYNERGY CRUNCH\" ($6.00). A sticky note says: \"PRICE ADJUSTED FOR INFLATION & MORALE.\""
         ]
+      },
+      {
+        "id": "breakroom_elevator",
+        "gx": -0.5,
+        "gy": 1.8,
+        "gw": 0.4,
+        "gd": 2,
+        "type": "elevator",
+        "speaker": "ELEVATOR"
       }
     ],
     "doors": [
@@ -5739,7 +5742,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 9.25,
           "gy0": 3.5,
           "gx1": 10.25,
-          "gy1": 4.4
+          "gy1": 3.6
         }
       },
       {
@@ -5892,10 +5895,10 @@ export const EDITOR_SAVED_OVERRIDES = {
       },
       {
         "id": "war_room_table",
-        "gx": 3.55,
-        "gy": 4.95,
-        "gw": 2.85,
-        "gd": 2.45,
+        "gx": 2.4,
+        "gy": 4,
+        "gw": 4.85,
+        "gd": 4.5,
         "type": "inspect",
         "speaker": "WAR ROOM TABLE",
         "lines": [
@@ -6052,7 +6055,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 1.35,
           "gy0": 1.45,
-          "gx1": 1.6,
+          "gx1": 1.48,
           "gy1": 2.35
         }
       },
@@ -6067,8 +6070,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 2.4,
           "gy0": 1.3,
-          "gx1": 2.75,
-          "gy1": 2.65
+          "gx1": 2.55,
+          "gy1": 2.55
         }
       },
       {
@@ -6112,7 +6115,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": -1.05,
           "gy0": -0.5,
-          "gx1": 0.45,
+          "gx1": 0.25,
           "gy1": 0.85
         }
       },
@@ -6142,7 +6145,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0,
           "gy0": 2.6,
-          "gx1": 0.65,
+          "gx1": 0.2,
           "gy1": 3.25
         }
       },
@@ -6157,8 +6160,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.6,
           "gy0": 4.8,
-          "gx1": 1.35,
-          "gy1": 6.75
+          "gx1": 1.25,
+          "gy1": 6.6
         }
       },
       {
@@ -6187,8 +6190,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.85,
           "gy0": 7.05,
-          "gx1": 1.55,
-          "gy1": 7.85
+          "gx1": 1.25,
+          "gy1": 7.65
         }
       },
       {
@@ -6203,7 +6206,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 7.75,
           "gy0": 1.8,
           "gx1": 8.8,
-          "gy1": 2.3
+          "gy1": 2.1
         }
       },
       {
@@ -6232,8 +6235,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 4.35,
           "gy0": 5,
-          "gx1": 5.15,
-          "gy1": 7.35
+          "gx1": 5.05,
+          "gy1": 7.05
         }
       },
       {
@@ -6247,7 +6250,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 2.45,
           "gy0": 5.4,
-          "gx1": 3.1,
+          "gx1": 2.95,
           "gy1": 6.8
         }
       },
@@ -6263,7 +6266,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 9.9,
           "gy0": 1.9,
           "gx1": 10.8,
-          "gy1": 2.25
+          "gy1": 2.1
         }
       },
       {
@@ -6278,7 +6281,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 10.9,
           "gy0": 1.5,
           "gx1": 11.65,
-          "gy1": 2.2
+          "gy1": 2.1
         }
       },
       {
@@ -6293,7 +6296,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 8.85,
           "gy0": 1.8,
           "gx1": 9.8,
-          "gy1": 2.2
+          "gy1": 2.1
         }
       },
       {
@@ -6322,7 +6325,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 9.15,
           "gy0": 5.15,
-          "gx1": 11.2,
+          "gx1": 11.05,
           "gy1": 5.75
         }
       },
@@ -7884,7 +7887,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 1.35,
           "gy0": 1.45,
-          "gx1": 1.6,
+          "gx1": 1.48,
           "gy1": 2.35
         }
       },
@@ -7896,8 +7899,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 2.4,
           "gy0": 1.3,
-          "gx1": 2.75,
-          "gy1": 2.65
+          "gx1": 2.55,
+          "gy1": 2.55
         }
       },
       {
@@ -7932,7 +7935,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": -1.05,
           "gy0": -0.5,
-          "gx1": 0.45,
+          "gx1": 0.25,
           "gy1": 0.85
         }
       },
@@ -7956,7 +7959,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0,
           "gy0": 2.6,
-          "gx1": 0.65,
+          "gx1": 0.2,
           "gy1": 3.25
         }
       },
@@ -7968,8 +7971,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.6,
           "gy0": 4.8,
-          "gx1": 1.35,
-          "gy1": 6.75
+          "gx1": 1.25,
+          "gy1": 6.6
         }
       },
       {
@@ -7992,8 +7995,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.85,
           "gy0": 7.05,
-          "gx1": 1.55,
-          "gy1": 7.85
+          "gx1": 1.25,
+          "gy1": 7.65
         }
       },
       {
@@ -8005,7 +8008,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 7.75,
           "gy0": 1.8,
           "gx1": 8.8,
-          "gy1": 2.3
+          "gy1": 2.1
         }
       },
       {
@@ -8028,8 +8031,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 4.35,
           "gy0": 5,
-          "gx1": 5.15,
-          "gy1": 7.35
+          "gx1": 5.05,
+          "gy1": 7.05
         }
       },
       {
@@ -8040,7 +8043,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 2.45,
           "gy0": 5.4,
-          "gx1": 3.1,
+          "gx1": 2.95,
           "gy1": 6.8
         }
       },
@@ -8053,7 +8056,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 9.9,
           "gy0": 1.9,
           "gx1": 10.8,
-          "gy1": 2.25
+          "gy1": 2.1
         }
       },
       {
@@ -8065,7 +8068,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 10.9,
           "gy0": 1.5,
           "gx1": 11.65,
-          "gy1": 2.2
+          "gy1": 2.1
         }
       },
       {
@@ -8077,7 +8080,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 8.85,
           "gy0": 1.8,
           "gx1": 9.8,
-          "gy1": 2.2
+          "gy1": 2.1
         }
       },
       {
@@ -8100,7 +8103,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 9.15,
           "gy0": 5.15,
-          "gx1": 11.2,
+          "gx1": 11.05,
           "gy1": 5.75
         }
       },
@@ -8553,10 +8556,10 @@ export const EDITOR_SAVED_OVERRIDES = {
         "drawH": 101,
         "sortY": 276,
         "box": {
-          "gx0": 2.4,
-          "gy0": 2.75,
-          "gx1": 5.3,
-          "gy1": 3.85
+          "gx0": 2.0,
+          "gy0": 2.1,
+          "gx1": 5.15,
+          "gy1": 3.6
         }
       }
     ],
@@ -9356,8 +9359,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 0.2,
           "gy0": 0.1,
-          "gx1": 0.9,
-          "gy1": 0.8
+          "gx1": 0.65,
+          "gy1": 0.5
         }
       },
       {
@@ -9404,7 +9407,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 4.1,
           "gy0": 0.6,
-          "gx1": 4.45,
+          "gx1": 4.3,
           "gy1": 0.95
         }
       },
@@ -9428,7 +9431,7 @@ export const EDITOR_SAVED_OVERRIDES = {
         "box": {
           "gx0": 4.7,
           "gy0": 1.9,
-          "gx1": 5.5,
+          "gx1": 5.15,
           "gy1": 2.6
         }
       },
@@ -9453,7 +9456,7 @@ export const EDITOR_SAVED_OVERRIDES = {
           "gx0": 7.4,
           "gy0": 0,
           "gx1": 8,
-          "gy1": 0.7
+          "gy1": 0.42
         }
       },
       {
@@ -9462,10 +9465,10 @@ export const EDITOR_SAVED_OVERRIDES = {
         "drawY": 177,
         "sortY": 276,
         "box": {
-          "gx0": 2.4,
-          "gy0": 2.75,
-          "gx1": 5.3,
-          "gy1": 3.85
+          "gx0": 2.0,
+          "gy0": 2.1,
+          "gx1": 5.15,
+          "gy1": 3.6
         }
       },
       {
@@ -9474,10 +9477,10 @@ export const EDITOR_SAVED_OVERRIDES = {
         "drawY": 251,
         "sortY": 319,
         "box": {
-          "gx0": 7.4,
-          "gy0": 3.7,
-          "gx1": 8,
-          "gy1": 4.4
+          "gx0": 7.25,
+          "gy0": 3.45,
+          "gx1": 7.75,
+          "gy1": 4.05
         }
       }
     ],
@@ -9496,12 +9499,6 @@ export const EDITOR_SAVED_OVERRIDES = {
         "gd": 2.15
       },
       {
-        "gx": 1.6,
-        "gy": 2.1,
-        "gw": 0.8,
-        "gd": 0.8
-      },
-      {
         "gx": 5.5,
         "gy": -0.45,
         "gw": 1.4,
@@ -9514,8 +9511,8 @@ export const EDITOR_SAVED_OVERRIDES = {
         "gd": 0.7
       },
       {
-        "gx": 7.4,
-        "gy": 3.7,
+        "gx": 7.2,
+        "gy": 3.4,
         "gw": 0.6,
         "gd": 0.7
       },
@@ -9526,7 +9523,17 @@ export const EDITOR_SAVED_OVERRIDES = {
         "gd": 2.2
       }
     ],
-    "interactables": [],
+    "interactables": [
+      {
+        "id": "orientation_elevator",
+        "gx": 0,
+        "gy": 1.4,
+        "gw": 0.4,
+        "gd": 2,
+        "type": "elevator",
+        "speaker": "ELEVATOR"
+      }
+    ],
     "doors": [],
     "npcs": []
   }

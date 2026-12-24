@@ -26,9 +26,9 @@ import {
   buildOpenDoorFrameCanvas,
   getSpritesheetFrameSrc,
   bumpAssetRev,
-} from './isoScene.js?v=264';
-import { F3_ROOMS } from './gameData.js?v=218';
-import * as savedRoomsMod from './editorSavedRooms.js?v=43';
+} from './isoScene.js?v=266';
+import { F3_ROOMS } from './gameData.js?v=222';
+import * as savedRoomsMod from './editorSavedRooms.js?v=46';
 import { CUSTOM_KIT_TILES } from './customKitTiles.js?v=5';
 let persistedKitTiles = [...CUSTOM_KIT_TILES];
 const EDITOR_OVERRIDES_VERSION = savedRoomsMod.EDITOR_OVERRIDES_VERSION || 0;
@@ -2475,8 +2475,12 @@ document.getElementById('overrideGameFiles').onclick = async () => {
   const btn = document.getElementById('overrideGameFiles');
   btn.textContent = 'Saving...';
   try {
-    const overrides = JSON.parse(localStorage.getItem(OVERRIDES_KEY) || '{}');
-    const customMaps = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}');
+    const rid = state.roomId;
+    const allOverrides = JSON.parse(localStorage.getItem(OVERRIDES_KEY) || '{}');
+    const allCustomMaps = JSON.parse(localStorage.getItem(CUSTOM_MAPS_KEY) || '{}');
+    // Only send the active room so saving one room never overwrites other rooms on disk
+    const overrides = allOverrides[rid] ? { [rid]: allOverrides[rid] } : {};
+    const customMaps = allCustomMaps[rid] ? { [rid]: allCustomMaps[rid] } : {};
     const resp = await fetch('/__override_game_files', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
@@ -2494,6 +2498,23 @@ document.getElementById('overrideGameFiles').onclick = async () => {
   }
   setTimeout(() => (btn.textContent = 'Override Game Files'), 2000);
 };
+
+// Auto-pick up newer disk edits to editorSavedRooms.js whenever the editor tab regains focus
+let _syncingDiskVer = false;
+window.addEventListener('focus', async () => {
+  if (_syncingDiskVer) return;
+  _syncingDiskVer = true;
+  try {
+    const mod = await import(`./editorSavedRooms.js?t=${Date.now()}`);
+    const diskVer = Number(mod.EDITOR_OVERRIDES_VERSION || 0);
+    const localVer = Number(localStorage.getItem('cc_editor_overrides_ver') || 0);
+    if (diskVer > localVer) {
+      localStorage.setItem('cc_editor_overrides_ver', String(diskVer));
+      document.getElementById('loadSavedMapBtn')?.click();
+    }
+  } catch (_) {}
+  _syncingDiskVer = false;
+});
 
 document.getElementById('loadSavedMapBtn').onclick = async () => {
   const btn = document.getElementById('loadSavedMapBtn');
@@ -2639,6 +2660,26 @@ document.getElementById('addInteractable').onclick = () => {
   refreshSidebar();
   render();
 };
+
+const addElevatorBtn = document.getElementById('addElevator');
+if (addElevatorBtn) {
+  addElevatorBtn.onclick = () => {
+    const room = getRoom();
+    room.interactables.push({
+      id: `${state.roomId.toLowerCase()}_elevator`,
+      gx: 0.0,
+      gy: 2.5,
+      gw: 0.8,
+      gd: 1.0,
+      type: 'elevator',
+      speaker: 'ELEVATOR',
+    });
+    state.selected = { kind: 'interactable', index: room.interactables.length - 1 };
+    saveOverrides();
+    refreshSidebar();
+    render();
+  };
+}
 
 document.getElementById('addDoor').onclick = () => {
   const room = getRoom();

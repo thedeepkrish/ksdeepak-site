@@ -6,18 +6,18 @@ export const WORLD_HEIGHT = 360;
 export const PROMOTION_RANKS = [
   { level: 1, title: 'Dreg', salary: '$0/hr (Unpaid)', xpNeeded: 0 },
   { level: 2, title: 'Day-1 Intern', salary: '$14/hr + Exposure', xpNeeded: 40 },
-  { level: 3, title: 'Junior Associate', salary: '$48k + Free Seltzer', xpNeeded: 150 },
-  { level: 4, title: 'Associate', salary: '$58k + Branded Backpack', xpNeeded: 250 },
-  { level: 5, title: 'Senior Associate', salary: '$72k + Standing Desk', xpNeeded: 360 },
-  { level: 6, title: 'Synergy Coordinator', salary: '$86k + Custom Slack Emoji', xpNeeded: 480 },
-  { level: 7, title: 'Analyst', salary: '$96k + Excel Macro Pack', xpNeeded: 610 },
-  { level: 8, title: 'Senior Analyst', salary: '$112k + Dual Ultrawides', xpNeeded: 750 },
-  { level: 9, title: 'Middle Manager', salary: '$130k + Private Locker', xpNeeded: 900 },
-  { level: 10, title: 'Senior Manager', salary: '$148k + Reserved Parking', xpNeeded: 1060 },
-  { level: 11, title: 'Director of Optics', salary: '$165k + Glass-Wall Office', xpNeeded: 1240 },
-  { level: 12, title: 'VP of Buzzwords', salary: '$225k + Corporate Amex', xpNeeded: 1440 },
-  { level: 13, title: 'SVP of Strategy', salary: '$340k + Company Car', xpNeeded: 1660 },
-  { level: 14, title: 'CEO', salary: '$14.2M + Golden Parachute', xpNeeded: 1920 },
+  { level: 3, title: 'Junior Associate', salary: '$48k + Free Seltzer', xpNeeded: 160 },
+  { level: 4, title: 'Associate', salary: '$58k + Branded Backpack', xpNeeded: 310 },
+  { level: 5, title: 'Senior Associate', salary: '$72k + Standing Desk', xpNeeded: 430 },
+  { level: 6, title: 'Synergy Coordinator', salary: '$86k + Custom Slack Emoji', xpNeeded: 560 },
+  { level: 7, title: 'Analyst', salary: '$96k + Excel Macro Pack', xpNeeded: 700 },
+  { level: 8, title: 'Senior Analyst', salary: '$112k + Dual Ultrawides', xpNeeded: 850 },
+  { level: 9, title: 'Middle Manager', salary: '$130k + Private Locker', xpNeeded: 1010 },
+  { level: 10, title: 'Senior Manager', salary: '$148k + Reserved Parking', xpNeeded: 1180 },
+  { level: 11, title: 'Director of Optics', salary: '$165k + Glass-Wall Office', xpNeeded: 1370 },
+  { level: 12, title: 'VP of Buzzwords', salary: '$225k + Corporate Amex', xpNeeded: 1580 },
+  { level: 13, title: 'SVP of Strategy', salary: '$340k + Company Car', xpNeeded: 1810 },
+  { level: 14, title: 'CEO', salary: '$14.2M + Golden Parachute', xpNeeded: 2070 },
 ];
 
 export const ITEMS = {
@@ -236,7 +236,7 @@ export const ENEMY_CHAD = {
     useMessage: '{HERO} invokes Agile Charter 2.1! (+6 Sanity, braces vs buzzwords!)',
   },
   maxHp: 84,
-  xpReward: 65,
+  xpReward: 75,
   moves: [
     {
       name: 'STANDUP AMBUSH',
@@ -267,8 +267,6 @@ export const ENEMY_CHAD = {
 
 // Optional Dog Shelter Donations (100% optional, opens external charity site in Safari, zero in-game perks)
 export const CHARITY_CONFIG = {
-  // Set to your Cloudflare Worker endpoint (e.g. 'https://corporate-climb-donate.yourname.workers.dev/click')
-  analyticsEndpoint: 'https://corporate-climb-donate.ksdeepak-personal.workers.dev/click',
   charities: [
     {
       id: 'best_friends',
@@ -285,10 +283,22 @@ export const CHARITY_CONFIG = {
 
 export const APP_RELEASE_CONFIG = {
   version: '1.0',
+  currentFinalBossId: 'chad',
   versionUrl: 'https://thedeepkrish.github.io/corporate-climb-site/version.json',
   whatsNewTitle: 'CORPORATE MEMO · V1.0',
   whatsNewMessage: 'Welcome! Climb from Dreg to Junior Associate across Floors 1–3. More floors coming soon!',
 };
+
+export const ACHIEVEMENTS = [
+  { id: 'badge_checked_in', gkId: 'cc_ach_clocked_in', title: 'Clocked In', desc: 'Collected your RFID Access Badge at 1F Reception.' },
+  { id: 'day1_survivor', gkId: 'cc_ach_day1_survivor', title: 'Day-1 Survivor', desc: 'Passed HR Brenda\'s Orientation Compliance Check.' },
+  { id: 'overachiever', gkId: 'cc_ach_overachiever', title: 'Overachiever', desc: 'Reached MAX floor XP (+ATK bonus) before a floor boss.' },
+  { id: 'dumpster_diver', gkId: 'cc_ach_dumpster_diver', title: 'Dumpster Diver', desc: 'Rescued the Stress Ball from the Breakroom trash.' },
+  { id: 'prod_saboteur', gkId: 'cc_ach_prod_saboteur', title: 'Prod Saboteur', desc: 'Unplugged the Prod Server Rack to rattle IT Gary.' },
+  { id: 'ticket_closed', gkId: 'cc_ach_ticket_closed', title: 'Ticket Closed', desc: 'Cleared IT Gary in the 3F Cubicle Bullpen.' },
+  { id: 'inbox_zero', gkId: 'cc_ach_inbox_zero', title: 'Inbox Zero', desc: 'Deflected optional boss Growth Toby in the Bullpen maze.' },
+  { id: 'junior_associate', gkId: 'cc_ach_junior_assoc', title: 'Junior Associate', desc: 'Defeated Manager Chad and completed Act I (Floors 1–3).' },
+];
 
 // Scene 1: 1F Lobby Solid Colliders (12x12 room)
 export const LOBBY_COLLIDERS = [
@@ -965,12 +975,6 @@ export const F3_ROOMS = {
         "gd": 2.15
       },
       {
-        "gx": 1.6,
-        "gy": 2.1,
-        "gw": 0.8,
-        "gd": 0.8
-      },
-      {
         "gx": 5.5,
         "gy": -0.45,
         "gw": 1.4,
@@ -983,8 +987,8 @@ export const F3_ROOMS = {
         "gd": 0.7
       },
       {
-        "gx": 7.4,
-        "gy": 3.7,
+        "gx": 7.2,
+        "gy": 3.4,
         "gw": 0.6,
         "gd": 0.7
       },
@@ -996,7 +1000,17 @@ export const F3_ROOMS = {
       }
     ],
     doors: [],
-    interactables: [],
+    interactables: [
+      {
+        "id": "orientation_elevator",
+        "gx": 0,
+        "gy": 1.4,
+        "gw": 0.4,
+        "gd": 2,
+        "type": "elevator",
+        "speaker": "ELEVATOR"
+      }
+    ],
   },
   F3_BREAKROOM: {
     minGy: -0.5,
@@ -1184,6 +1198,15 @@ export const F3_ROOMS = {
         "lines": [
           "Every coil is loaded with \"SYNERGY CRUNCH\" ($6.00). A sticky note says: \"PRICE ADJUSTED FOR INFLATION & MORALE.\""
         ]
+      },
+      {
+        "id": "breakroom_elevator",
+        "gx": -0.5,
+        "gy": 1.8,
+        "gw": 0.4,
+        "gd": 2,
+        "type": "elevator",
+        "speaker": "ELEVATOR"
       }
     ],
     doors: [
@@ -1231,12 +1254,6 @@ export const F3_ROOMS = {
         "gy": -0.2,
         "gw": 1.75,
         "gd": 1.1
-      },
-      {
-        "gx": 1.1,
-        "gy": 2.05,
-        "gw": 0.55,
-        "gd": 0.55
       },
       {
         "gx": 3.45,
@@ -1394,7 +1411,12 @@ export const F3_ROOMS = {
         "gy": 12.65,
         "dir": "SW",
         "solid": true,
-        "roam": null
+        "roam": {
+          "minGx": 6.4,
+          "maxGx": 7.8,
+          "minGy": 11.8,
+          "maxGy": 13.2
+        }
       },
       {
         "id": "chloe",
@@ -1457,10 +1479,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "wall_desk_inspect",
-        "gx": 3.95,
-        "gy": 0.05,
-        "gw": 1.4,
-        "gd": 0.9,
+        "gx": 3.7,
+        "gy": -0.25,
+        "gw": 1.95,
+        "gd": 1.4,
         "type": "inspect",
         "speaker": "HOTDESK WORKSTATION",
         "lines": [
@@ -1482,9 +1504,9 @@ export const F3_ROOMS = {
       {
         "id": "bullpen_front_pod",
         "gx": 2.8,
-        "gy": 4.3,
-        "gw": 2.4,
-        "gd": 2,
+        "gy": 3.9,
+        "gw": 2.55,
+        "gd": 2.3,
         "type": "inspect",
         "speaker": "CENTER CUBICLE POD",
         "lines": [
@@ -1493,10 +1515,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "bullpen_right_pod",
-        "gx": 4.75,
-        "gy": 2,
-        "gw": 1.5,
-        "gd": 1.25,
+        "gx": 4.3,
+        "gy": 1.3,
+        "gw": 2.15,
+        "gd": 1.95,
         "type": "inspect",
         "speaker": "EAST CUBICLE POD",
         "lines": [
@@ -1519,8 +1541,8 @@ export const F3_ROOMS = {
         "id": "bullpen_west_desk",
         "gx": 0.35,
         "gy": 6.8,
-        "gw": 1.3,
-        "gd": 1.15,
+        "gw": 1.45,
+        "gd": 1.45,
         "type": "inspect",
         "speaker": "WEST WALL HOTDESK",
         "lines": [
@@ -1542,10 +1564,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "bullpen_sw_pod",
-        "gx": 1.6,
-        "gy": 9.75,
-        "gw": 2.1,
-        "gd": 1.75,
+        "gx": 1.05,
+        "gy": 9,
+        "gw": 3,
+        "gd": 2.75,
         "type": "inspect",
         "speaker": "SOUTH-WEST CUBICLE CLUSTER",
         "lines": [
@@ -1554,10 +1576,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "bullpen_east_desk",
-        "gx": 5.6,
-        "gy": 9.4,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 5.2,
+        "gy": 8.75,
+        "gw": 1.3,
+        "gd": 1.9,
         "type": "inspect",
         "speaker": "SOUTH-EAST WORKSTATION",
         "lines": [
@@ -1566,10 +1588,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "bullpen_sw_corner_desk",
-        "gx": 1.55,
-        "gy": 12.95,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 1,
+        "gy": 12.45,
+        "gw": 1.8,
+        "gd": 1.65,
         "type": "inspect",
         "speaker": "CORNER CUBICLE",
         "lines": [
@@ -1578,10 +1600,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "bullpen_south_desk",
-        "gx": 5,
-        "gy": 13,
-        "gw": 0.95,
-        "gd": 0.95,
+        "gx": 4.35,
+        "gy": 12.4,
+        "gw": 1.9,
+        "gd": 1.85,
         "type": "inspect",
         "speaker": "SOUTH BULLPEN DESK",
         "lines": [
@@ -1949,10 +1971,10 @@ export const F3_ROOMS = {
       },
       {
         "id": "war_room_table",
-        "gx": 3.55,
-        "gy": 4.95,
-        "gw": 2.85,
-        "gd": 2.45,
+        "gx": 2.4,
+        "gy": 4,
+        "gw": 4.85,
+        "gd": 4.5,
         "type": "inspect",
         "speaker": "WAR ROOM TABLE",
         "lines": [
