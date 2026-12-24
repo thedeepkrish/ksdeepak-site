@@ -10,8 +10,7 @@ if [ ! -d "$SRC_WWW" ]; then
   exit 1
 fi
 
-rm -rf "$DEST_GAME"
 mkdir -p "$DEST_GAME"
-rsync -a --exclude='.DS_Store' "$SRC_WWW/" "$DEST_GAME/"
+rsync -a --delete --exclude='.DS_Store' --exclude='privacy/' --exclude='support/' "$SRC_WWW/" "$DEST_GAME/"
 
 echo "Synced game from $SRC_WWW -> $DEST_GAME"
